@@ -677,5 +677,5 @@ var Treinos = (function () {
     ]);
   }
 
-  return { render: render, renderExecucao: renderExecucao, painelInicio: painelInicio, iniciar: iniciar };
+  return { render: render, renderExecucao: renderExecucao, painelInicio: painelInicio, iniciar: iniciar, abrir: abrir, registrarFeito: registrarFeito, cartaoEmAndamento: cartaoEmAndamento, ritmo: ritmo };
 })();

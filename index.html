@@ -3,21 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0f111b">
+  <meta name="theme-color" content="#eef1f6">
   <title>Life Control</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="img/icone.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="img/icone-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/estilo.css?v=2026-12-05a">
+  <link rel="stylesheet" href="css/estilo.css?v=2026-12-05d">
 </head>
 <body>
   <aside class="lateral" id="lateral">
     <div class="lateral-marca">
       <div class="lateral-marca-texto">
         <div class="lateral-titulo">Life Control</div>
-        <div class="lateral-sub">Desenvolvimento pessoal</div>
+        <div class="lateral-sub">Treino e evolução</div>
       </div>
       <button type="button" class="btn-recolher" id="recolher-menu" aria-label="Recolher o menu" title="Recolher o menu">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 6 9 12 15 18"/></svg>
@@ -25,12 +25,10 @@
     </div>
     <div id="lateral-perfil"></div>
     <nav class="lateral-menu" id="menu">
-      <a href="#/inicio" data-rota="inicio" data-icone="casa">Página Inicial</a>
-      <a href="#/dashboard" data-rota="dashboard" data-icone="painel">Dashboard</a>
+      <a href="#/inicio" data-rota="inicio" data-icone="casa">Início</a>
       <a href="#/treinos" data-rota="treinos" data-icone="halter">Treinos</a>
-      <a href="#/dieta" data-rota="dieta" data-icone="prato">Dieta</a>
-      <a href="#/lembretes" data-rota="lembretes" data-icone="sino">Lembretes</a>
       <a href="#/metas" data-rota="metas" data-icone="alvo">Metas</a>
+      <a href="#/evolucao" data-rota="evolucao" data-icone="balanca">Evolução corporal</a>
       <a href="#/backup" data-rota="backup" data-icone="pasta">Backup</a>
       <a href="#/configuracoes" data-rota="configuracoes" data-icone="engrenagem">Configurações</a>
     </nav>
@@ -55,26 +53,26 @@
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-  <script>window.VERSAO_APP = '2026-12-05a';</script>
-  <script src="js/firebase-config.js?v=2026-12-05a"></script>
-  <script src="js/ui.js?v=2026-12-05a"></script>
-  <script src="js/dados.js?v=2026-12-05a"></script>
-  <script src="js/retratos.js?v=2026-12-05a"></script>
-  <script src="js/patentes.js?v=2026-12-05a"></script>
-  <script src="js/nuvem.js?v=2026-12-05a"></script>
-  <script src="js/armazenamento.js?v=2026-12-05a"></script>
-  <script src="js/fotos.js?v=2026-12-05a"></script>
-  <script src="js/estudos.js?v=2026-12-05a"></script>
-  <script src="js/lembretes.js?v=2026-12-05a"></script>
-  <script src="js/habitos.js?v=2026-12-05a"></script>
-  <script src="js/treinos.js?v=2026-12-05a"></script>
-  <script src="js/dieta.js?v=2026-12-05a"></script>
-  <script src="js/dashboard.js?v=2026-12-05a"></script>
-  <script src="js/frases.js?v=2026-12-05a"></script>
-  <script src="js/inicio.js?v=2026-12-05a"></script>
-  <script src="js/metas.js?v=2026-12-05a"></script>
-  <script src="js/backup.js?v=2026-12-05a"></script>
-  <script src="js/configuracoes.js?v=2026-12-05a"></script>
-  <script src="js/app.js?v=2026-12-05a"></script>
+  <script>window.VERSAO_APP = '2026-12-05d';</script>
+  <script src="js/firebase-config.js?v=2026-12-05d"></script>
+  <script src="js/ui.js?v=2026-12-05d"></script>
+  <script src="js/dados.js?v=2026-12-05d"></script>
+  <script src="js/retratos.js?v=2026-12-05d"></script>
+  <script src="js/patentes.js?v=2026-12-05d"></script>
+  <script src="js/nuvem.js?v=2026-12-05d"></script>
+  <script src="js/armazenamento.js?v=2026-12-05d"></script>
+  <script src="js/fotos.js?v=2026-12-05d"></script>
+  <script src="js/estudos.js?v=2026-12-05d"></script>
+  <script src="js/lembretes.js?v=2026-12-05d"></script>
+  <script src="js/habitos.js?v=2026-12-05d"></script>
+  <script src="js/treinos.js?v=2026-12-05d"></script>
+  <script src="js/dieta.js?v=2026-12-05d"></script>
+  <script src="js/dashboard.js?v=2026-12-05d"></script>
+  <script src="js/frases.js?v=2026-12-05d"></script>
+  <script src="js/inicio.js?v=2026-12-05d"></script>
+  <script src="js/metas.js?v=2026-12-05d"></script>
+  <script src="js/backup.js?v=2026-12-05d"></script>
+  <script src="js/configuracoes.js?v=2026-12-05d"></script>
+  <script src="js/app.js?v=2026-12-05d"></script>
 </body>
 </html>

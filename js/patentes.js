@@ -32,7 +32,7 @@ var Patentes = (function () {
     var porMes = {};
     function somar(mapa) { Object.keys(mapa).forEach(function (k) { porMes[k] = (porMes[k] || 0) + mapa[k]; }); }
     function noMes(iso, v) { if (iso) porMes[iso.slice(0, 7)] = (porMes[iso.slice(0, 7)] || 0) + v; }
-    db.metas.forEach(function (m) {
+    Dados.metas().forEach(function (m) {
       if (!m.concluida || Dados.antesDoInicio(m.dataConclusao || hoje)) return;
       var x = Dados.xpDaMeta(m);
       r.fontes.metas += x; r.qtd.metas++; noMes(m.dataConclusao || hoje, x);

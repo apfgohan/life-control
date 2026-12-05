@@ -468,6 +468,7 @@ var Dados = (function () {
     r.fim = Date.now();
     if (r.tipo === 'corrida') r.corrida = dadosCorrida(extra, duracaoSeg(r));
     if (extra.obs != null) r.obs = texto(extra.obs);
+    sincronizarMetasPR();
     salvar();
     return antes.filter(function (h) { return progressoHabito(h, r.data).completo; }).map(function (h) { return h.titulo; });
   }
@@ -486,6 +487,7 @@ var Dados = (function () {
     var r = { id: novoId(), treinoId: t.id, nomeTreino: t.nome, tipo: t.tipo, data: data, inicio: agora - seg * 1000, fim: agora, exercicios: [], corrida: null, obs: texto(extra.obs), avulso: true };
     if (t.tipo === 'corrida') r.corrida = dadosCorrida(extra, 0);
     db.registros.push(r);
+    sincronizarMetasPR();
     salvar();
     return { registro: r, metas: antes.filter(function (h) { return progressoHabito(h, data).completo; }).map(function (h) { return h.titulo; }) };
   }
@@ -531,6 +533,7 @@ var Dados = (function () {
 
   // ---------- Dieta ----------
   var XP_DIETA = { refeicao: 10, perdida: -15, medidas: 30 };
+  var CONTA_REFEICOES = false; // foco só em treino: refeições não rendem nem tiram pontos
   function refeicoes() { return db.dieta.refeicoes.slice().sort(porOrdem); }
   function moverRefeicao(id, delta) { mover(db.dieta.refeicoes, refeicao(id), delta); salvar(); }
   function refeicao(id) { return buscar(db.dieta.refeicoes, id); }
@@ -618,10 +621,11 @@ var Dados = (function () {
     r.perdeu = conta && r.faltam > 0;
     return r;
   }
-  // Pontos da dieta: refeições seguidas, refeições não registradas (dias já encerrados) e o registro semanal.
+  // Pontos do corpo: só o registro semanal (o controle de refeições saiu do programa; os dados antigos ficam guardados).
   function xpDaDieta(hoje) {
     var r = { xp: 0, hoje: 0, seguidas: 0, perdidas: 0, medidas: db.medidas.length, porMes: {} };
     var dias = {};
+    if (CONTA_REFEICOES) {
     Object.keys(db.alimentacao).forEach(function (d) { dias[d] = 1; });
     if (db.dieta.desde && db.dieta.refeicoes.length) {
       for (var d = db.dieta.desde, i = 0; d < hoje && i < 3660; d = UI.somarDias(d, 1), i++) dias[d] = 1;
@@ -634,6 +638,7 @@ var Dados = (function () {
       if (s.perdeu) r.perdidas += s.faltam;
       if (d === hoje) r.hoje += s.xp;
     });
+    }
     db.medidas.forEach(function (m) { if (antesDoInicio(m.data)) return; r.xp += XP_DIETA.medidas; somarMes(r.porMes, m.data, XP_DIETA.medidas); if (m.data === hoje) r.hoje += XP_DIETA.medidas; });
     return r;
   }
@@ -730,7 +735,10 @@ var Dados = (function () {
   }
 
   // ---------- Metas de longo prazo ----------
-  var AREAS = [['estudos', 'Estudos'], ['treino', 'Treino'], ['dieta', 'Dieta'], ['habitos', 'Hábitos']];
+  // Só metas de treino e do corpo (as antigas de estudo e hábito ficam guardadas, mas não aparecem nem contam).
+  var AREAS = [['treino', 'Treino'], ['dieta', 'Corpo']];
+  function metaDeTreino(m) { return m.tipo === 'pr' || m.tipo === 'medida' || m.tipo === 'corrida' || m.area === 'treino' || m.area === 'dieta'; }
+  function metas() { return db.metas.filter(metaDeTreino); }
   var DIFICULDADES = [['facil', 'Fácil', 100], ['media', 'Média', 250], ['dificil', 'Difícil', 600], ['epica', 'Épica', 1500]];
   function meta(id) { return buscar(db.metas, id); }
   function salvarMeta(campos, id) {
@@ -760,8 +768,18 @@ var Dados = (function () {
       if (mudouCampo || !m.desde) { m.desde = UI.hoje(); m.inicial = valorAtual(m.campo); }
       m.sentido = campos.sentido === 'descer' ? 'descer' : 'subir';
       delete m.exercicioId; delete m.alvoCarga; delete m.alvoReps;
+    } else if (campos.tipo === 'corrida') {
+      // Meta de corrida: uma corrida com a distância do alvo (ou mais) ou num ritmo igual ou melhor que o alvo.
+      m.tipo = 'corrida';
+      m.area = 'treino';
+      m.modo = campos.modo === 'ritmo' ? 'ritmo' : 'distancia';
+      m.alvoKm = numero(campos.alvoKm, 0, 500, 0);
+      m.alvoPace = m.modo === 'ritmo' ? Math.max(60, Math.round(Number(campos.alvoPace) || 0)) : null;
+      if (!m.desde) m.desde = UI.hoje();
+      delete m.exercicioId; delete m.alvoCarga; delete m.alvoReps; delete m.campo; delete m.alvoMedida; delete m.sentido; delete m.inicial;
     } else {
-      if (eraPR || m.tipo === 'medida') { m.concluida = false; m.dataConclusao = null; }
+      if (eraPR || m.tipo === 'medida' || m.tipo === 'corrida') { m.concluida = false; m.dataConclusao = null; }
+      delete m.modo; delete m.alvoKm; delete m.alvoPace;
       m.tipo = 'livre';
       delete m.exercicioId; delete m.alvoCarga; delete m.alvoReps;
       delete m.campo; delete m.alvoMedida; delete m.sentido; delete m.desde; delete m.inicial;
@@ -799,14 +817,30 @@ var Dados = (function () {
     return { campo: c, atual: u, inicial: ini, pct: pct };
   }
 
+  // ---------- Metas de corrida ----------
+  // ritmo: corridas com pelo menos alvoKm (ou 1 km) e ritmo (s/km) igual ou abaixo de alvoPace. distancia: corrida com alvoKm ou mais.
+  function corridasFeitas() { return db.registros.filter(function (r) { return r.fim && r.tipo === 'corrida' && r.corrida && r.corrida.km > 0; }).sort(function (a, b) { return a.data < b.data ? -1 : a.data > b.data ? 1 : (a.fim || 0) - (b.fim || 0); }); }
+  function bateCorrida(m, r) {
+    if (m.modo === 'ritmo') { var s = segundosCorrida(r); return r.corrida.km >= Math.max(1, m.alvoKm || 0) - 1e-9 && s > 0 && s / r.corrida.km <= m.alvoPace + 1e-9; }
+    return r.corrida.km >= (m.alvoKm || 0) - 1e-9;
+  }
+  function corridaQueBateu(m) { return corridasFeitas().filter(function (r) { return r.data >= (m.desde || '') && bateCorrida(m, r); })[0] || null; }
+  function progressoMetaCorrida(m) {
+    var l = corridasFeitas().filter(function (r) { return m.modo !== 'ritmo' || r.corrida.km >= Math.max(1, m.alvoKm || 0) - 1e-9; }), melhor = null;
+    l.forEach(function (r) { var v = m.modo === 'ritmo' ? segundosCorrida(r) / r.corrida.km : r.corrida.km; if (melhor == null || (m.modo === 'ritmo' ? v < melhor : v > melhor)) melhor = v; });
+    var pct = m.concluida ? 100 : melhor == null ? 0 : Math.min(99, m.modo === 'ritmo' ? m.alvoPace / melhor * 100 : melhor / (m.alvoKm || 1) * 100);
+    return { melhor: melhor, pct: pct };
+  }
+
   // Atualiza as metas automáticas (recorde e medida) a partir dos registros. Devolve as que acabaram de ser batidas.
   var recemBatidas = [];
   function sincronizarMetasPR() {
     var novas = [];
     db.metas.forEach(function (m) {
-      if (m.tipo !== 'pr' && m.tipo !== 'medida') return;
+      if (m.tipo !== 'pr' && m.tipo !== 'medida' && m.tipo !== 'corrida') return;
       var antes = !!m.concluida, data = null;
       if (m.tipo === 'pr') { var x = resultadoQueBateu(m); data = x ? x.data : null; }
+      else if (m.tipo === 'corrida') { var c = corridaQueBateu(m); data = c ? c.data : null; }
       else { var r = medidaQueBateu(m); data = r ? r.data : null; }
       m.concluida = !!data;
       m.dataConclusao = data;
@@ -840,20 +874,22 @@ var Dados = (function () {
   // Cada meta tem área, período, o que mede e um alvo. Treino, Dieta e Estudo são calculados dos registros;
   // Hábito é marcado à mão (h.feitos). Pontos: base do período × dificuldade, por período cumprido.
   var PERIODOS = [['dia', 'Diária'], ['semana', 'Semanal'], ['mes', 'Mensal']];
-  var AREAS_HABITO = [['estudo', 'Estudo'], ['treino', 'Treino'], ['dieta', 'Dieta'], ['habito', 'Hábito']];
+  var AREAS_HABITO = [['treino', 'Treino']]; // as metas recorrentes agora são só de treino
   // [id, área, nome, unidade (singular, plural)]
   var MEDIDAS_HABITO = [
     ['horas', 'estudo', 'Horas de estudo', 'h', 'h'],
     ['treinos', 'treino', 'Treinos feitos', 'treino', 'treinos'],
     ['dias100', 'dieta', 'Dias 100% na dieta', 'dia', 'dias'],
     ['refeicoes', 'dieta', 'Refeições na dieta', 'refeição', 'refeições'],
-    ['manual', 'habito', 'Marcar quando fizer', 'vez', 'vezes']
+    ['manual', 'habito', 'Marcar quando fizer', 'vez', 'vezes'],
+    ['km', 'treino', 'Quilômetros de corrida', 'km', 'km'],
+    ['minutos', 'treino', 'Minutos de treino', 'min', 'min']
   ];
   var XP_PERIODO = { dia: 10, semana: 60, mes: 250 };
   var DIFICULDADE_HABITO = [['facil', 'Fácil', 1], ['media', 'Média', 1.5], ['dificil', 'Difícil', 2]];
   var XP_HABITO = XP_PERIODO; // compatibilidade
 
-  function medidaHabito(id) { return MEDIDAS_HABITO.filter(function (m) { return m[0] === id; })[0] || MEDIDAS_HABITO[4]; }
+  function medidaHabito(id) { return MEDIDAS_HABITO.filter(function (m) { return m[0] === id; })[0] || MEDIDAS_HABITO[1]; }
   function xpDoHabito(h) {
     var d = DIFICULDADE_HABITO.filter(function (x) { return x[0] === h.dificuldade; })[0] || DIFICULDADE_HABITO[0];
     return Math.round(XP_PERIODO[h.periodo] * d[2]);
@@ -877,7 +913,7 @@ var Dados = (function () {
   function habito(id) { return buscar(db.habitos, id); }
   function habitos() {
     var ordem = { dia: 0, semana: 1, mes: 2 };
-    return db.habitos.slice().sort(function (a, b) { return ordem[a.periodo] - ordem[b.periodo] || (a.criadoEm || 0) - (b.criadoEm || 0); });
+    return db.habitos.filter(function (h) { return h.area === 'treino'; }).slice().sort(function (a, b) { return ordem[a.periodo] - ordem[b.periodo] || (a.criadoEm || 0) - (b.criadoEm || 0); });
   }
   function salvarHabito(campos, id) {
     var h = id ? habito(id) : null;
@@ -918,7 +954,10 @@ var Dados = (function () {
     if (fim > hoje) fim = hoje;
     if (fim < inicio) return 0;
     if (h.medida === 'horas') return window.Estudos ? Estudos.horasEntre(inicio, fim) : 0;
-    if (h.medida === 'treinos') return db.registros.filter(function (r) { return r.fim && r.data >= inicio && r.data <= fim; }).length;
+    var feitos = db.registros.filter(function (r) { return r.fim && r.data >= inicio && r.data <= fim; });
+    if (h.medida === 'treinos') return feitos.length;
+    if (h.medida === 'km') return Math.round(feitos.reduce(function (s, r) { return s + (r.tipo === 'corrida' && r.corrida ? r.corrida.km || 0 : 0); }, 0) * 100) / 100;
+    if (h.medida === 'minutos') return Math.round(feitos.reduce(function (s, r) { return s + (r.tipo === 'corrida' ? segundosCorrida(r) : duracaoSeg(r)); }, 0) / 60);
     if (h.medida === 'manual') return Object.keys(h.feitos).filter(function (d) { return d >= inicio && d <= fim; }).length;
     var n = 0;
     for (var d = inicio, i = 0; d <= fim && i < 400; d = UI.somarDias(d, 1), i++) {
@@ -959,7 +998,7 @@ var Dados = (function () {
   // XP das metas recorrentes: cada período cumprido (o atual conta assim que o alvo é atingido).
   function xpDosHabitos(hoje) {
     var r = { xp: 0, hoje: 0, cumpridas: 0, porMes: {} };
-    db.habitos.forEach(function (h) {
+    habitos().forEach(function (h) {
       var valor = xpDoHabito(h);
       periodosAteHoje(h).forEach(function (ini) {
         if (!progressoHabito(h, ini).completo) return;
@@ -1037,7 +1076,7 @@ var Dados = (function () {
       if (linha.caixas.length) r.linhas.push(linha);
     });
     var longo = { titulo: 'Metas de longo prazo', area: 'longo', periodo: 'longo', caixas: [] };
-    db.metas.forEach(function (m) {
+    metas().forEach(function (m) {
       var data = m.concluida ? m.dataConclusao : m.prazo;
       if (!data || data.slice(0, 7) !== mes || antesDoInicio(data)) return;
       var area = m.tipo === 'pr' ? 'pr' : m.tipo === 'medida' ? 'medida' : m.area === 'estudos' ? 'estudo' : m.area === 'habitos' ? 'habito' : m.area;
@@ -1055,7 +1094,7 @@ var Dados = (function () {
   // Para o Dashboard: metas cumpridas sobre as possíveis numa semana (diárias: cada dia; semanais: a semana).
   function cumprimentoNaSemana(seg) {
     var hoje = UI.hoje(), r = { feitas: 0, possiveis: 0 };
-    db.habitos.forEach(function (h) {
+    habitos().forEach(function (h) {
       if (h.periodo === 'dia') {
         for (var i = 0; i < 7; i++) {
           var d = UI.somarDias(seg, i);
@@ -1095,7 +1134,7 @@ var Dados = (function () {
     domingoDaSemana: domingoDaSemana, medidaPendente: medidaPendente,
     lembrete: lembrete, salvarLembrete: salvarLembrete, concluirLembrete: concluirLembrete, excluirLembrete: excluirLembrete,
     dataLimite: dataLimite, situacaoLembrete: situacaoLembrete, lembretesAtivos: lembretesAtivos, ordemLembrete: ordemLembrete,
-    AREAS: AREAS, DIFICULDADES: DIFICULDADES, meta: meta, salvarMeta: salvarMeta, concluirMeta: concluirMeta, excluirMeta: excluirMeta, xpDaMeta: xpDaMeta,
+    AREAS: AREAS, metas: metas, metaDeTreino: metaDeTreino, DIFICULDADES: DIFICULDADES, meta: meta, salvarMeta: salvarMeta, concluirMeta: concluirMeta, excluirMeta: excluirMeta, xpDaMeta: xpDaMeta,
     PERIODOS: PERIODOS, XP_HABITO: XP_HABITO, AREAS_HABITO: AREAS_HABITO, MEDIDAS_HABITO: MEDIDAS_HABITO, XP_PERIODO: XP_PERIODO,
     DIFICULDADE_HABITO: DIFICULDADE_HABITO, medidaHabito: medidaHabito, xpDoHabito: xpDoHabito, habitoCumpridoNoDia: habitoCumpridoNoDia,
     cumprimentoNaSemana: cumprimentoNaSemana, habito: habito, habitos: habitos, salvarHabito: salvarHabito, excluirHabito: excluirHabito,
@@ -1103,7 +1142,7 @@ var Dados = (function () {
     xpDosHabitos: xpDosHabitos, diaDaSemana: diaDaSemana,
     GRUPOS: GRUPOS, idYoutube: idYoutube, tempoDoLink: tempoDoLink, base: base, biblioteca: biblioteca, salvarBase: salvarBase, excluirBase: excluirBase, treinosComBase: treinosComBase,
     baseDoExercicio: baseDoExercicio, resultadosDaBase: resultadosDaBase, prDaBase: prDaBase, progressoMetaPR: progressoMetaPR,
-    CAMPOS_MEDIDA: CAMPOS_MEDIDA, campoMedida: campoMedida, ultimaMedida: ultimaMedida, progressoMetaMedida: progressoMetaMedida, metasRecemBatidas: metasRecemBatidas,
+    progressoMetaCorrida: progressoMetaCorrida, CAMPOS_MEDIDA: CAMPOS_MEDIDA, campoMedida: campoMedida, ultimaMedida: ultimaMedida, progressoMetaMedida: progressoMetaMedida, metasRecemBatidas: metasRecemBatidas,
     FAIXAS_MES: FAIXAS_MES, faixaDoPct: faixaDoPct, resumoDoMes: resumoDoMes
   };
 })();

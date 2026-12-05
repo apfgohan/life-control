@@ -1,4 +1,4 @@
-// Dashboard: acompanhamento das metas, treinos e dieta semana a semana (segunda a domingo) e a evolução do corpo.
+// Evolução corporal: medidas de domingo, fotos, gráficos e a evolução dos treinos e das cargas.
 // Os gráficos são SVG simples, numa cor só por gráfico; passar o mouse (ou tocar) numa barra ou ponto mostra o valor.
 var Dashboard = (function () {
   var el = UI.el, NS = 'http://www.w3.org/2000/svg';
@@ -165,70 +165,36 @@ var Dashboard = (function () {
     ]));
   }
 
+  // Página "Evolução corporal": registro de domingo (peso, medidas e fotos), gráficos de cada medida,
+  // treinos por semana e a evolução das cargas nos exercícios.
   function render(raiz) {
-    var segs = semanas(SEMANAS), atual = segs[segs.length - 1], anterior = segs[segs.length - 2];
-    var p = Patentes.calcular();
-    var tAtual = treinosNaSemana(atual), tAnt = treinosNaSemana(anterior);
-    var dAtual = dietaNaSemana(atual), dAnt = dietaNaSemana(anterior);
-    var mAtual = metasNaSemana(atual), mAnt = metasNaSemana(anterior);
+    var segs = semanas(SEMANAS);
     var medidas = Dados.medidas().slice().reverse(); // da mais antiga para a mais recente
-    var ultimaM = medidas[medidas.length - 1], primeiraM = medidas[0];
-
     raiz.appendChild(el('div', { class: 'pagina-topo' }, el('div', null, [
-      el('h1', { class: 'pagina-titulo', text: 'Dashboard' }),
-      el('div', { class: 'pagina-subtitulo', text: 'Semana de ' + UI.fmtDiaMes(atual) + ' a ' + UI.fmtDiaMes(UI.somarDias(atual, 6)) + ', comparada com as anteriores.' })
+      el('h1', { class: 'pagina-titulo', text: 'Evolução corporal' }),
+      el('div', { class: 'pagina-subtitulo', text: 'Todo domingo: peso em jejum, braço, coxa, panturrilha e fotos de frente, lateral e costas.' })
     ])));
-
-    var vT = variacao(tAtual, tAnt, ''), vD = variacao(dAtual.pct, dAnt.pct, ' p.p.'), vM = variacao(mAtual.pct, mAnt.pct, ' p.p.');
-    var detalheDieta = dAtual.total ? dAtual.dieta + ' de ' + dAtual.total + ' refeições' + (dAtual.faltam ? ' · ' + dAtual.faltam + ' sem registro' : '') + (vD.texto ? ' · ' + vD.texto : '') : 'sem plano';
-    raiz.appendChild(el('div', { class: 'grade-kpi' }, [
-      kpi('Patente', p.patente.nome, UI.fmtNum(p.xp) + ' XP' + (p.proxima ? ' · faltam ' + UI.fmtNum(p.falta) : '')),
-      kpi('Índice do mês', p.mesAtual.faixa ? p.mesAtual.faixa.nome : '—', p.mesAtual.faixa ? Math.floor(p.mesAtual.pct) + '% · ' + p.mesAtual.batidas + ' batidas, ' + p.mesAtual.falharam + ' falharam · no fim do mês ×' + String(p.mesAtual.multiplicador).replace('.', ',') : 'sem metas decididas'),
-      kpi('Treinos na semana', String(tAtual), vT.texto, vT.classe),
-      kpi('Dieta na semana', dAtual.pct == null ? '—' : dAtual.pct + '%', detalheDieta, vD.classe),
-      kpi('Metas recorrentes', mAtual.pct == null ? '—' : mAtual.pct + '%', mAtual.possiveis ? mAtual.feitas + ' de ' + mAtual.possiveis + (vM.texto ? ' · ' + vM.texto : '') : 'nenhuma meta', vM.classe),
-      kpi('Peso', ultimaM && ultimaM.peso != null ? fmt(ultimaM.peso) + ' kg' : '—',
-        ultimaM && primeiraM && ultimaM !== primeiraM && ultimaM.peso != null && primeiraM.peso != null ? (ultimaM.peso - primeiraM.peso >= 0 ? '+' : '−') + fmt(Math.abs(ultimaM.peso - primeiraM.peso)) + ' kg desde ' + UI.fmtDiaMes(primeiraM.data) : (ultimaM ? 'ponto de partida' : 'registre no domingo'))
-    ]));
-
+    var pend = Dieta.painelPendente();
+    if (pend) raiz.appendChild(pend);
+    // Cartões (atual e diferença), tabela semana a semana e comparação de fotos.
+    Dieta.renderEvolucao(raiz);
+    if (medidas.length) {
+      raiz.appendChild(el('h2', { class: 'secao-titulo titulo-manual', text: 'Gráficos' }));
+      raiz.appendChild(el('div', { class: 'grade-graficos-dash' }, Dieta.MEDIDAS.map(function (x) {
+        var pts = medidas.filter(function (m) { return m[x[0]] != null; }).map(function (m) { return { data: m.data, valor: m[x[0]] }; });
+        var ult = pts[pts.length - 1], pri = pts[0];
+        var sub = ult ? fmt(ult.valor) + ' ' + x[2] + (pts.length > 1 ? ' · ' + (ult.valor - pri.valor >= 0 ? '+' : '−') + fmt(Math.abs(ult.valor - pri.valor)) + ' ' + x[2] + ' desde ' + UI.fmtDiaMes(pri.data) : '') : 'sem registros';
+        return cartaoGrafico(x[1], sub, linha(pts, x[2]), tabelaSimples(['Data', x[1] + ' (' + x[2] + ')'], pts.slice().reverse().map(function (q) { return [UI.fmtData(q.data), fmt(q.valor)]; })));
+      })));
+    }
     var dadosTreino = segs.map(function (s) { var n = treinosNaSemana(s), m = minutosNaSemana(s); return { rotulo: rotuloSemana(s), valor: n, dica: 'Semana de ' + UI.fmtDiaMes(s) + ': ' + n + (n === 1 ? ' treino' : ' treinos') + (m ? ' · ' + m + ' min' : '') }; });
-    var dadosDieta = segs.map(function (s) { var d = dietaNaSemana(s); return { rotulo: rotuloSemana(s), valor: d.pct, dica: 'Semana de ' + UI.fmtDiaMes(s) + ': ' + (d.pct == null ? 'sem dados' : d.pct + '% na dieta (' + d.dieta + '/' + d.total + ', ' + d.faltam + ' sem registro)') }; });
-    var dadosMetas = segs.map(function (s) { var m = metasNaSemana(s); return { rotulo: rotuloSemana(s), valor: m.pct, dica: 'Semana de ' + UI.fmtDiaMes(s) + ': ' + (m.pct == null ? 'sem metas' : m.pct + '% (' + m.feitas + '/' + m.possiveis + ')') }; });
     var maxTreino = Math.max(5, Math.max.apply(null, dadosTreino.map(function (d) { return d.valor; })));
-
+    raiz.appendChild(el('h2', { class: 'secao-titulo titulo-manual', text: 'Treino' }));
     raiz.appendChild(el('div', { class: 'grade-graficos-dash' }, [
-      cartaoGrafico('Treinos por semana', 'Treinos finalizados, de segunda a domingo', barras(dadosTreino, maxTreino, '', 'cor-treino'),
-        tabelaSimples(['Semana', 'Treinos', 'Minutos'], segs.slice().reverse().map(function (s) { return [UI.fmtDiaMes(s), String(treinosNaSemana(s)), String(minutosNaSemana(s))]; }))),
-      cartaoGrafico('Dieta seguida', '% das refeições do plano feitas na dieta', barras(dadosDieta, 100, '%', 'cor-dieta'),
-        tabelaSimples(['Semana', 'Na dieta', 'Trocadas', 'Sem registro', '%'], segs.slice().reverse().map(function (s) { var d = dietaNaSemana(s); return [UI.fmtDiaMes(s), String(d.dieta), String(d.outro), String(d.faltam), d.pct == null ? '—' : d.pct + '%']; }))),
-      cartaoGrafico('Metas recorrentes cumpridas', 'Metas diárias e semanais', barras(dadosMetas, 100, '%', 'cor-metas'),
-        tabelaSimples(['Semana', 'Cumpridas', 'Possíveis', '%'], segs.slice().reverse().map(function (s) { var m = metasNaSemana(s); return [UI.fmtDiaMes(s), String(m.feitas), String(m.possiveis), m.pct == null ? '—' : m.pct + '%']; })))
+      cartaoGrafico('Treinos por semana', 'Treinos feitos, de segunda a domingo', barras(dadosTreino, maxTreino, '', 'cor-treino'),
+        tabelaSimples(['Semana', 'Treinos', 'Minutos'], segs.slice().reverse().map(function (s) { return [UI.fmtDiaMes(s), String(treinosNaSemana(s)), String(minutosNaSemana(s))]; })))
     ]));
-
-    // Evolução do corpo: um gráfico por medida (escalas diferentes não dividem eixo).
-    raiz.appendChild(el('h2', { class: 'secao-titulo titulo-manual', text: 'Evolução do corpo' }));
-    raiz.appendChild(el('div', { class: 'grade-graficos-dash' }, Dieta.MEDIDAS.map(function (x) {
-      var pts = medidas.filter(function (m) { return m[x[0]] != null; }).map(function (m) { return { data: m.data, valor: m[x[0]] }; });
-      var ult = pts[pts.length - 1], pri = pts[0];
-      var sub = ult ? fmt(ult.valor) + ' ' + x[2] + (pts.length > 1 ? ' · ' + (ult.valor - pri.valor >= 0 ? '+' : '−') + fmt(Math.abs(ult.valor - pri.valor)) + ' ' + x[2] + ' desde ' + UI.fmtDiaMes(pri.data) : '') : 'sem registros';
-      return cartaoGrafico(x[1], sub, linha(pts, x[2]), tabelaSimples(['Data', x[1] + ' (' + x[2] + ')'], pts.slice().reverse().map(function (q) { return [UI.fmtData(q.data), fmt(q.valor)]; })));
-    })));
-    raiz.appendChild(el('div', { class: 'pagina-acoes acoes-plano' }, el('a', { class: 'btn btn-secundario', href: '#/dieta/evolucao', text: 'Ver fotos e todos os registros' })));
-
     raiz.appendChild(el('section', { class: 'painel' }, [el('h2', { class: 'secao-titulo', text: 'Evolução nos exercícios' }), progressoExercicios()]));
-
-    // Metas de longo prazo.
-    var metas = Dados.db.metas, feitas = metas.filter(function (m) { return m.concluida; }), abertas = metas.filter(function (m) { return !m.concluida; })
-      .sort(function (a, b) { return (a.prazo || '9999') < (b.prazo || '9999') ? -1 : 1; });
-    raiz.appendChild(el('section', { class: 'painel' }, [
-      el('div', { class: 'painel-lado-topo' }, [el('h2', { class: 'secao-titulo', text: 'Metas de longo prazo' }), el('a', { class: 'link', href: '#/metas', text: 'Ver metas' })]),
-      el('div', { class: 'placar-dieta' }, [el('span', { class: 'positivo', text: feitas.length + ' concluídas' }), el('span', { class: 'neutro', text: abertas.length + ' em aberto' })]),
-      abertas.length ? el('div', { class: 'lista-feitos' }, abertas.slice(0, 5).map(function (m) {
-        var atrasada = m.prazo && m.prazo < UI.hoje();
-        return el('div', { class: 'feito-linha' }, [el('span', { text: m.titulo }), el('strong', { class: atrasada ? 'negativo' : 'neutro', text: m.prazo ? (atrasada ? 'venceu ' : 'até ') + UI.fmtData(m.prazo) : 'sem prazo' })]);
-      })) : null
-    ]));
   }
-
   return { render: render };
 })();

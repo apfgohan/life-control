@@ -1,104 +1,167 @@
-// Página Inicial: avisos no topo, o treino (iniciar ou continuar) e as metas de hoje, da semana e do mês.
+// Página Inicial (no estilo do Controle de Estudos): barra de ações, treinos para escolher (abrir não inicia o
+// cronômetro; o treino já feito na semana fica marcado), frase do dia e os cartões da semana, metas, recordes e peso.
 var Inicio = (function () {
   var el = UI.el;
+  var DIAS_CURTOS = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 
-  function painelAvisos() {
-    var ativos = Dados.lembretesAtivos(), hoje = UI.hoje();
-    var urgentes = ativos.filter(function (l) { var s = Dados.situacaoLembrete(l, hoje); return s === 'atrasado' || s === 'hoje'; }).length;
-    return el('section', { class: 'painel painel-avisos' + (urgentes ? ' urgente' : '') }, [
-      el('div', { class: 'painel-lado-topo' }, [
-        el('h2', { class: 'secao-titulo' }, [UI.icone('sino'), 'Avisos', ativos.length ? el('span', { class: 'secao-contagem', text: ativos.length }) : null]),
-        el('div', { class: 'pagina-acoes' }, [
-          el('a', { class: 'link', href: '#/lembretes', text: ativos.length > 6 ? 'Ver todos (' + ativos.length + ')' : 'Ver todos' }),
-          UI.botao('Novo aviso', function () { Lembretes.editar(); }, 'btn-secundario btn-mini', 'mais')
-        ])
-      ]),
-      ativos.length ? el('div', { class: 'grade-avisos' }, ativos.slice(0, 6).map(function (l) { return Lembretes.linha(l, true); }))
-        : el('p', { class: 'modal-desc', text: 'Nenhum aviso pendente para agora.' })
+  function fmt(v, casas) { return Number(v).toLocaleString('pt-BR', { maximumFractionDigits: casas == null ? 1 : casas }); }
+  function segundaDaSemana(iso) { return UI.somarDias(iso, -Dados.diaDaSemana(iso)); }
+  function cartao(titulo, detalhe, corpo, classe) {
+    return el('section', { class: 'cartao-painel ' + (classe || '') }, [
+      el('div', { class: 'cartao-titulo' }, [el('span', { text: titulo }), detalhe ? (typeof detalhe === 'string' ? el('em', { text: detalhe }) : detalhe) : null]),
+      corpo
     ]);
   }
 
-  function saudacao() {
-    var h = new Date().getHours(), nome = (Dados.db.perfil.nome || '').split(' ')[0];
-    var s = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
-    var d = new Date(), dias = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
-    return el('div', { class: 'pagina-topo' }, [
-      el('div', null, [
-        el('h1', { class: 'pagina-titulo', text: s + (nome ? ', ' + nome : '') }),
-        el('div', { class: 'pagina-subtitulo', text: dias[d.getDay()].charAt(0).toUpperCase() + dias[d.getDay()].slice(1) + ', ' + UI.fmtData(UI.hoje()) })
-      ]),
-      seloProjeto()
+  // ---------- Barra de ações (como a do Controle de Estudos) ----------
+  function barraAcoes() {
+    var n = Dados.diaDoProjeto(), atual = Dados.treinoEmAndamento(), lista = Dados.treinos();
+    var tcat = lista.filter(function (t) { return t.tipo === 'tcat'; })[0], corrida = lista.filter(function (t) { return t.tipo === 'corrida'; })[0];
+    return el('div', { class: 'barra-acoes' }, [
+      el('a', { class: 'pill-projeto', href: '#/configuracoes', title: 'Início do projeto: ' + UI.fmtData(Dados.inicioProjeto()) + ' (muda em Configurações)',
+        text: n >= 1 ? 'Dia ' + n + ' do projeto' : n === 0 ? 'O projeto começa amanhã' : 'Faltam ' + (1 - n) + ' dias' }),
+      el('span', { class: 'barra-espaco' }),
+      tcat ? UI.botao('Registrar TCAT', function () { Treinos.registrarFeito(tcat); }, 'btn-secundario btn-mini', 'alvo') : null,
+      corrida ? UI.botao('Registrar corrida', function () { Treinos.registrarFeito(corrida); }, 'btn-secundario btn-mini') : null,
+      atual ? UI.botao('Continuar treino', function () { location.hash = '#/treino'; }, 'btn-primario btn-mini', 'play')
+        : UI.botao('Iniciar treino', escolherParaIniciar, 'btn-primario btn-mini', 'play')
     ]);
   }
-
-  // "Dia 12 do projeto · desde 16/11/2026" (antes do início: quantos dias faltam).
-  function seloProjeto() {
-    var n = Dados.diaDoProjeto(), inicio = Dados.inicioProjeto();
-    var grande = n >= 1 ? 'Dia ' + n : n === 0 ? 'Amanhã' : 'Em ' + (1 - n) + ' dias';
-    var texto = n >= 1 ? 'do projeto · desde ' + UI.fmtData(inicio) : 'começa o projeto · ' + UI.fmtData(inicio);
-    return el('a', { class: 'selo-projeto', href: '#/configuracoes', title: 'Início do projeto (muda em Configurações)' }, [
-      UI.icone('calendario'),
-      el('span', { class: 'selo-projeto-texto' }, [el('strong', { text: grande }), el('span', { text: texto })])
-    ]);
+  // "Iniciar treino" da barra: escolhe qual (o sugerido vem primeiro) e já começa o cronômetro.
+  function escolherParaIniciar() {
+    var lista = Dados.treinos().filter(function (t) { return t.tipo !== 'tcat'; }), sug = sugerido();
+    if (!lista.length) { location.hash = '#/treinos'; return; }
+    lista.sort(function (a, b) { return (b === sug) - (a === sug); });
+    var m = UI.modal('Iniciar treino', el('div', { class: 'escolha-treino' }, lista.map(function (t) {
+      return el('button', { type: 'button', class: 'escolha-treino-item' + (t === sug ? ' sugerido' : ''), onclick: function () { m.fechar(); Treinos.iniciar(t.id); } }, [
+        el('strong', { text: t.nome }),
+        el('span', { text: (t === sug ? 'Sugerido · ' : '') + descricaoTreino(t) })
+      ]);
+    })), [{ texto: 'Cancelar', classe: 'btn-secundario' }], { icone: 'play', subtitulo: 'O cronômetro começa assim que você escolher.' });
   }
 
-  // Contador do mês: metas (cada ocorrência) batidas, que falharam e que faltam, e o índice que multiplica o XP do mês.
-  function painelMes() {
+  // ---------- Treinos da semana ----------
+  // Treinos feitos nesta semana (segunda a domingo): treinoId -> lista de datas.
+  function feitosNaSemana() {
+    var seg = segundaDaSemana(UI.hoje()), dom = UI.somarDias(seg, 6), r = {};
+    Dados.historico().forEach(function (x) { if (x.data >= seg && x.data <= dom) (r[x.treinoId] = r[x.treinoId] || []).push(x.data); });
+    return r;
+  }
+  // Sugerido: o treino de musculação ainda não feito na semana que está há mais tempo sem ser feito.
+  function sugerido() {
+    var feitos = feitosNaSemana();
+    var candidatos = Dados.treinos().filter(function (t) { return t.tipo === 'musculacao' && t.exercicios.length && !feitos[t.id]; });
+    candidatos.sort(function (a, b) {
+      var ua = Dados.historico(a.id)[0], ub = Dados.historico(b.id)[0];
+      return (ua ? ua.data : '0') < (ub ? ub.data : '0') ? -1 : (ua ? ua.data : '0') > (ub ? ub.data : '0') ? 1 : (a.ordem || 0) - (b.ordem || 0);
+    });
+    return candidatos[0] || null;
+  }
+  function descricaoTreino(t) {
+    var ultimo = Dados.historico(t.id)[0];
+    var base = t.tipo === 'corrida' ? (ultimo && ultimo.corrida && ultimo.corrida.km ? 'último ' + fmt(ultimo.corrida.km, 2) + ' km · ' + Treinos.ritmo(Dados.segundosCorrida(ultimo), ultimo.corrida.km) : 'corrida')
+      : t.tipo === 'tcat' ? 'toque para registrar' : t.exercicios.length + (t.exercicios.length === 1 ? ' exercício' : ' exercícios');
+    return base + (t.tipo !== 'corrida' && ultimo ? ' · ' + UI.haQuanto(ultimo.data).toLowerCase() : '');
+  }
+  function cartaoTreinos() {
+    var lista = Dados.treinos(), feitos = feitosNaSemana(), sug = sugerido();
+    if (!lista.length) return cartao('Treinar hoje', null, el('div', { class: 'vazio-mini' }, [
+      el('p', { text: 'Cadastre seus treinos (A, B, C…, corrida e TCAT) para escolher aqui.' }),
+      el('a', { class: 'btn btn-primario', href: '#/treinos', text: 'Cadastrar treinos' })
+    ]), 'cartao-treinos');
+    return cartao('Treinar hoje', 'toque para ver · Iniciar começa o tempo', el('div', { class: 'grade-treinos' }, lista.map(function (t) {
+      var dias = feitos[t.id], feito = !!dias;
+      var selo = feito ? '✓ Feito · ' + dias.slice().sort().map(function (d) { return DIAS_CURTOS[Dados.diaDaSemana(d)]; }).filter(function (d, i, a) { return a.indexOf(d) === i; }).join(', ') : null;
+      return el('button', { type: 'button', class: 'treino-box' + (feito ? ' feito' : '') + (t === sug ? ' sugerido' : ''), title: feito ? 'Já feito nesta semana' : 'Ver o treino', onclick: function () { Treinos.abrir(t); } }, [
+        feito ? el('span', { class: 'treino-box-selo', text: selo + (dias.length > 1 ? ' (' + dias.length + '×)' : '') })
+          : t === sug ? el('span', { class: 'treino-box-tag', text: 'Sugerido' }) : null,
+        el('strong', { text: t.nome }),
+        el('span', { text: descricaoTreino(t) })
+      ]);
+    })), 'cartao-treinos');
+  }
+
+  // ---------- Cartões ----------
+  function cartaoSemana() {
+    var seg = segundaDaSemana(UI.hoje()), dom = UI.somarDias(seg, 6);
+    var feitos = Dados.historico().filter(function (r) { return r.data >= seg && r.data <= dom; });
+    var seg_ = feitos.reduce(function (s, r) { return s + (r.tipo === 'corrida' ? Dados.segundosCorrida(r) : Dados.duracaoSeg(r)); }, 0);
+    // Alvo: a meta semanal de treinos, se houver.
+    var meta = Dados.habitos().filter(function (h) { return h.periodo === 'semana' && h.medida === 'treinos'; })[0];
+    var alvo = meta ? meta.alvo : null;
+    var diasFeitos = {};
+    feitos.forEach(function (r) { diasFeitos[r.data] = 1; });
+    return cartao('Esta semana', UI.fmtDiaMes(seg) + ' a ' + UI.fmtDiaMes(dom), el('div', null, [
+      el('div', { class: 'cartao-grande', text: feitos.length + (alvo ? ' / ' + alvo : '') }),
+      el('div', { class: 'cartao-mut', text: feitos.length === 1 ? 'treino' : 'treinos' }),
+      alvo ? UI.barra(Math.min(100, feitos.length / alvo * 100)) : null,
+      el('div', { class: 'semana-dias' }, DIAS_CURTOS.map(function (d, i) {
+        var iso = UI.somarDias(seg, i);
+        return el('span', { class: (diasFeitos[iso] ? 'feito' : '') + (iso === UI.hoje() ? ' hoje' : ''), title: UI.fmtData(iso), text: d.charAt(0).toUpperCase() });
+      })),
+      el('div', { class: 'cartao-mut', text: seg_ ? Math.floor(seg_ / 3600) + ':' + UI.pad(Math.round(seg_ % 3600 / 60)) + ' h de treino' : 'nenhum treino ainda' })
+    ]));
+  }
+
+  function cartaoMes() {
     var hoje = UI.hoje(), s = Dados.resumoDoMes(hoje.slice(0, 7), hoje), f = s.faixa;
     var nomeMes = UI.nomeMes(hoje.slice(0, 7)).split(' ')[0].toLowerCase();
-    function mult(v) { return '×' + String(v).replace('.', ','); }
-    function bloco(rotulo, valor, classe) {
-      return el('div', { class: 'mes-numero ' + (classe || '') }, [el('strong', { text: valor }), el('span', { text: rotulo })]);
-    }
-    // Quantas batidas seguidas (sem falhar) levam à próxima faixa, se ainda der neste mês.
-    var dica = null, decididas = s.batidas + s.falharam;
-    if (f) {
-      var i = Dados.FAIXAS_MES.indexOf(f), prox = i > 0 ? Dados.FAIXAS_MES[i - 1] : null;
-      if (prox) {
-        var p = prox.min / 100, k = p >= 1 ? (s.falharam ? Infinity : 0) : Math.max(0, Math.ceil((p * decididas - s.batidas) / (1 - p) - 1e-9));
-        if (k > 0 && k <= s.faltam) dica = 'Mais ' + k + (k === 1 ? ' meta batida' : ' metas batidas') + ' sem falhar e você chega a ' + prox.nome + ' (' + mult(prox.mult) + ').';
-      }
-    }
-    var partes = [['batidas', s.batidas], ['falharam', s.falharam], ['faltam', s.faltam]].filter(function (x) { return x[1] > 0; });
-    return el('section', { class: 'painel painel-mes' + (f ? ' faixa-' + f.id : '') }, [
-      el('div', { class: 'painel-lado-topo' }, [
-        el('h2', { class: 'secao-titulo' }, [UI.icone('calendario'), 'Metas de ' + nomeMes]),
-        el('button', { type: 'button', class: 'link', text: 'Como funciona', onclick: explicarIndice })
-      ]),
-      s.total ? el('div', { class: 'mes-corpo' }, [
-        el('div', { class: 'mes-indice', title: 'Índice do mês' }, [
-          el('span', { class: 'mes-escudo' }, UI.icone('escudo')),
-          el('div', { class: 'mes-indice-texto' }, [
-            el('strong', { class: 'mes-faixa', text: f ? f.nome : 'Sem índice ainda' }),
-            el('span', { text: f ? 'Até agora: ' + Math.floor(s.pct) + '% batidas · no fim do mês o XP dele vale ' + mult(f.mult) : 'Aparece quando a primeira meta do mês for decidida.' })
-          ])
-        ]),
-        el('div', { class: 'mes-numeros' }, [
-          bloco('metas no mês', s.total),
-          bloco('batidas', s.batidas, 'positivo'),
-          bloco('falharam', s.falharam, s.falharam ? 'negativo' : ''),
-          bloco('faltam', s.faltam)
-        ]),
-        // Grade única: uma caixinha por meta do mês, em ordem de data. ✓ batida, ✕ falhou, vazia = ainda em jogo.
-        (function () {
-          var todas = [];
-          s.linhas.forEach(function (l, i) { l.caixas.forEach(function (c) { todas.push({ c: c, titulo: l.area === 'longo' ? '' : l.titulo, ordem: i }); }); });
-          todas.sort(function (a, b) { return a.c.data !== b.c.data ? (a.c.data < b.c.data ? -1 : 1) : a.ordem - b.ordem; });
-          return el('div', { class: 'mes-caixas mes-grade', role: 'img', 'aria-label': s.batidas + ' batidas, ' + s.falharam + ' falharam, ' + s.faltam + ' faltam' }, todas.map(function (x) {
-            var c = x.c;
-            return el('span', { class: 'caixa ' + c.estado + (c.atual ? ' atual' : ''), title: (x.titulo ? x.titulo + ' · ' : '') + c.rotulo + ' · ' + (c.estado === 'batida' ? 'batida' : c.estado === 'falhou' ? 'falhou' : c.atual ? 'em curso' : 'ainda vai acontecer'), text: c.estado === 'batida' ? '✓' : c.estado === 'falhou' ? '✕' : '' });
-          }));
-        })(),
-        dica ? el('p', { class: 'mes-dica', text: dica }) : null
-      ]) : el('p', { class: 'modal-desc', text: 'Crie metas recorrentes ou de longo prazo com prazo neste mês para acompanhar o índice.' })
-    ]);
+    var todas = [];
+    s.linhas.forEach(function (l, i) { l.caixas.forEach(function (c) { todas.push({ c: c, titulo: l.area === 'longo' ? '' : l.titulo, ordem: i }); }); });
+    todas.sort(function (a, b) { return a.c.data !== b.c.data ? (a.c.data < b.c.data ? -1 : 1) : a.ordem - b.ordem; });
+    var detalhe = el('button', { type: 'button', class: 'link', text: f ? f.nome : 'Como funciona', onclick: explicarIndice });
+    return cartao('Metas de ' + nomeMes, detalhe, s.total ? el('div', { class: 'faixa-' + (f ? f.id : 'nenhuma') }, [
+      el('div', { class: 'cartao-grande', text: f ? Math.floor(s.pct) + '%' : '—' }),
+      el('div', { class: 'cartao-mut', text: s.batidas + ' batidas · ' + s.falharam + ' falharam · ' + s.faltam + ' faltam' }),
+      el('div', { class: 'mes-caixas mes-grade', role: 'img', 'aria-label': s.batidas + ' batidas, ' + s.falharam + ' falharam, ' + s.faltam + ' faltam' }, todas.map(function (x) {
+        var c = x.c;
+        return el('span', { class: 'caixa ' + c.estado + (c.atual ? ' atual' : ''), title: (x.titulo ? x.titulo + ' · ' : '') + c.rotulo + ' · ' + (c.estado === 'batida' ? 'batida' : c.estado === 'falhou' ? 'falhou' : c.atual ? 'em curso' : 'ainda vai acontecer'), text: c.estado === 'batida' ? '✓' : c.estado === 'falhou' ? '✕' : '' });
+      })),
+      f ? el('div', { class: 'cartao-mut', text: 'No fim do mês o XP dele vale ×' + String(f.mult).replace('.', ',') }) : null
+    ]) : el('div', null, [
+      el('p', { class: 'cartao-mut', text: 'Crie metas de treino para acompanhar o mês.' }),
+      el('a', { class: 'link', href: '#/metas', text: 'Criar metas' })
+    ]));
+  }
+
+  // Recordes mais recentes (exercícios e corrida).
+  function cartaoRecordes() {
+    var l = [];
+    Dados.biblioteca(null, true).forEach(function (b) {
+      var pr = Dados.prDaBase(b.id);
+      if (pr) l.push({ nome: b.nome, valor: pr.semCarga ? pr.reps + ' reps' : fmt(pr.carga) + ' kg × ' + pr.reps, data: pr.data });
+    });
+    var rc = Dados.recordesCorrida();
+    if (rc.pace) l.push({ nome: 'Corrida · ritmo', valor: Treinos.ritmo(rc.pace.valor, 1), data: rc.pace.registro.data });
+    if (rc.distancia) l.push({ nome: 'Corrida · distância', valor: fmt(rc.distancia.valor, 2) + ' km', data: rc.distancia.registro.data });
+    l.sort(function (a, b) { return a.data < b.data ? 1 : a.data > b.data ? -1 : 0; });
+    return cartao('Recordes recentes', null, l.length ? el('div', { class: 'lista-recordes' }, l.slice(0, 4).map(function (x) {
+      return el('div', { class: 'recorde-linha', title: 'Em ' + UI.fmtData(x.data) }, [el('span', { text: x.nome }), el('strong', { text: x.valor })]);
+    })) : el('p', { class: 'cartao-mut', text: 'Os recordes aparecem aqui conforme você registra os treinos.' }));
+  }
+
+  function cartaoPeso() {
+    var l = Dados.medidas().filter(function (m) { return m.peso != null; }).reverse(); // mais antiga primeiro
+    var ult = l[l.length - 1], pri = l[0], pend = Dados.medidaPendente();
+    var detalhe = el('a', { class: 'link', href: '#/evolucao', text: pend ? 'registrar' : 'evolução' });
+    if (!ult) return cartao('Peso', detalhe, el('div', null, [el('p', { class: 'cartao-mut', text: 'Registre no domingo: peso em jejum, medidas e fotos.' })]));
+    var ultimos = l.slice(-8), min = Math.min.apply(null, ultimos.map(function (m) { return m.peso; })), max = Math.max.apply(null, ultimos.map(function (m) { return m.peso; }));
+    var d = ult.peso - pri.peso;
+    return cartao('Peso', detalhe, el('div', null, [
+      el('div', { class: 'cartao-grande', text: fmt(ult.peso) + ' kg' }),
+      el('div', { class: 'cartao-mut', text: l.length > 1 ? (d >= 0 ? '+' : '−') + fmt(Math.abs(d)) + ' kg desde ' + UI.fmtDiaMes(pri.data) : 'ponto de partida' }),
+      el('div', { class: 'mini-barras', role: 'img', 'aria-label': 'Peso nas últimas semanas' }, ultimos.map(function (m, i) {
+        var h = max > min ? 25 + (m.peso - min) / (max - min) * 75 : 60;
+        return el('i', { class: i === ultimos.length - 1 ? 'atual' : '', style: { height: h + '%' }, title: UI.fmtData(m.data) + ': ' + fmt(m.peso) + ' kg' });
+      }))
+    ]));
   }
 
   function explicarIndice() {
     var s = Dados.resumoDoMes(UI.hoje().slice(0, 7));
     UI.modal('Índice do mês', [
       el('p', { class: 'modal-desc', text: 'Cada ocorrência conta como uma meta: cada dia de uma meta diária, cada semana de uma semanal (a semana entra no mês do seu domingo), a meta mensal e as metas de longo prazo com prazo no mês. Falhou = o período acabou sem cumprir; falta = ainda vai acontecer ou está em curso.' }),
-      el('p', { class: 'modal-desc', text: 'O índice é a % das metas batidas entre as já decididas (batidas + falharam). Quando o mês termina, ele multiplica todo o XP ganho no mês: treinos, dieta, metas e lembretes. Na virada do mês aparece o fechamento com o bônus (ou a perda).' }),
+      el('p', { class: 'modal-desc', text: 'O índice é a % das metas batidas entre as já decididas (batidas + falharam). Quando o mês termina, ele multiplica todo o XP ganho no mês. Na virada do mês aparece o fechamento com o bônus (ou a perda).' }),
       el('div', { class: 'faixas-mes' }, Dados.FAIXAS_MES.map(function (f, i) {
         var anterior = Dados.FAIXAS_MES[i - 1];
         return el('div', { class: 'faixa-linha faixa-' + f.id + (s.faixa === f ? ' atual' : '') }, [
@@ -111,15 +174,25 @@ var Inicio = (function () {
     ], [{ texto: 'Fechar', classe: 'btn-primario' }], { icone: 'escudo' });
   }
 
+  function saudacao() {
+    var h = new Date().getHours(), nome = (Dados.db.perfil.nome || '').split(' ')[0];
+    var s = h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+    var d = new Date(), dias = ['domingo', 'segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado'];
+    return el('div', { class: 'pagina-topo' }, el('div', null, [
+      el('h1', { class: 'pagina-titulo', text: s + (nome ? ', ' + nome : '') }),
+      el('div', { class: 'pagina-subtitulo', text: dias[d.getDay()].charAt(0).toUpperCase() + dias[d.getDay()].slice(1) + ', ' + UI.fmtData(UI.hoje()) })
+    ]));
+  }
+
   function render(raiz) {
+    raiz.appendChild(barraAcoes());
     raiz.appendChild(saudacao());
-    raiz.appendChild(Frases.painel());
-    raiz.appendChild(painelAvisos());
-    raiz.appendChild(painelMes());
-    var semanal = Dieta.painelPendente();
-    if (semanal) raiz.appendChild(semanal);
-    raiz.appendChild(Treinos.painelInicio());
-    raiz.appendChild(Dieta.painelDia(UI.hoje(), { titulo: 'Alimentação de hoje' }));
+    var atual = Dados.treinoEmAndamento();
+    if (atual) raiz.appendChild(Treinos.cartaoEmAndamento(atual));
+    var pend = Dieta.painelPendente();
+    if (pend) raiz.appendChild(pend);
+    raiz.appendChild(el('div', { class: 'grade-inicio grade-21' }, [cartaoTreinos(), cartao('Frase do dia', null, Frases.painel(), 'cartao-frase')]));
+    raiz.appendChild(el('div', { class: 'grade-inicio grade-4' }, [cartaoSemana(), cartaoMes(), cartaoRecordes(), cartaoPeso()]));
     raiz.appendChild(Habitos.painelHoje());
   }
 

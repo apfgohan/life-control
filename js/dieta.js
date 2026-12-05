@@ -399,5 +399,5 @@ var Dieta = (function () {
     else renderRegistro(raiz);
   }
 
-  return { render: render, painelDia: painelDia, painelPendente: painelPendente, abrirMedidas: abrirMedidas, MEDIDAS: MEDIDAS };
+  return { render: render, renderEvolucao: renderEvolucao, painelDia: painelDia, painelPendente: painelPendente, abrirMedidas: abrirMedidas, MEDIDAS: MEDIDAS };
 })();

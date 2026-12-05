@@ -17,10 +17,10 @@ var Metas = (function () {
 
   function editar(id, areaPadrao) {
     var m = id ? Dados.meta(id) : null;
-    var tipo = m && (m.tipo === 'pr' || m.tipo === 'medida') ? m.tipo : 'livre';
+    var tipo = m && (m.tipo === 'pr' || m.tipo === 'medida' || m.tipo === 'corrida') ? m.tipo : 'livre';
     var titulo = el('input', { type: 'text', value: m ? m.titulo : '', placeholder: 'Ex.: Correr 10 km', maxLength: 120 });
     var descricao = el('textarea', { rows: 3, value: m ? m.descricao : '', placeholder: 'Como você vai saber que concluiu? (opcional)' });
-    var selArea = el('select', null, Dados.AREAS.map(function (a) { return el('option', { value: a[0], text: a[1], selected: (m ? m.area : (areaPadrao || 'habitos')) === a[0] }); }));
+    var selArea = el('select', null, Dados.AREAS.map(function (a) { return el('option', { value: a[0], text: a[1], selected: (m ? m.area : (areaPadrao || 'treino')) === a[0] }); }));
     var selDif = el('select', null, Dados.DIFICULDADES.map(function (d) { return el('option', { value: d[0], text: d[1] + ' · ' + d[2] + ' XP', selected: (m ? m.dificuldade : 'media') === d[0] }); }));
     var prazo = el('input', { type: 'date', value: (m && m.prazo) || '' });
 
@@ -63,11 +63,39 @@ var Metas = (function () {
     }
     [selCampo, alvoMedida].forEach(function (c) { c.addEventListener('input', atualizar); c.addEventListener('change', atualizar); });
 
+    // Campos da meta de corrida: distância numa corrida, ou ritmo (min/km) numa corrida de X km.
+    var modo = m && m.modo === 'ritmo' ? 'ritmo' : 'distancia';
+    var alvoKm = el('input', { type: 'text', inputMode: 'decimal', value: m && m.alvoKm ? String(m.alvoKm).replace('.', ',') : '', placeholder: 'Ex.: 10' });
+    var alvoPace = el('input', { type: 'text', value: m && m.alvoPace ? UI.fmtTempoVideo(m.alvoPace) : '', placeholder: 'Ex.: 4:45' });
+    var rotuloKm = el('span', { class: 'campo-rotulo' }), campoPace = UI.campo('Ritmo alvo (min/km)', alvoPace);
+    var infoCorrida = el('span', { class: 'campo-ajuda' });
+    var botoesModo = [['distancia', 'Distância'], ['ritmo', 'Ritmo (pace)']].map(function (o) {
+      return el('button', { type: 'button', text: o[1], onclick: function () { modo = o[0]; atualizar(); } });
+    });
+    var blocoCorrida = el('div', { class: 'bloco-pr' }, [
+      el('div', { class: 'campo' }, [el('span', { class: 'campo-rotulo', text: 'O que conta' }), el('div', { class: 'segmentado' }, botoesModo)]),
+      el('div', { class: 'campos-linha' }, [el('label', { class: 'campo' }, [rotuloKm, alvoKm]), campoPace]),
+      infoCorrida
+    ]);
+    function tituloCorrida() {
+      var k = UI.lerValor(alvoKm.value), s = UI.lerTempoVideo(alvoPace.value), km = k > 0 ? k.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + ' km' : '';
+      if (modo === 'ritmo') return s > 0 ? 'Correr ' + (km || '1 km') + ' a ' + UI.fmtTempoVideo(s) + '/km' : '';
+      return km ? 'Correr ' + km : '';
+    }
+    [alvoKm, alvoPace].forEach(function (c) { c.addEventListener('input', atualizar); });
+
     function atualizar() {
-      var pr = tipo === 'pr', med = tipo === 'medida';
+      var pr = tipo === 'pr', med = tipo === 'medida', cor = tipo === 'corrida';
       blocoPR.hidden = !pr;
       blocoMedida.hidden = !med;
-      campoArea.hidden = pr || med;
+      blocoCorrida.hidden = !cor;
+      campoArea.hidden = pr || med || cor;
+      botoesModo.forEach(function (b, i) { b.classList.toggle('ativo', (i === 0 ? 'distancia' : 'ritmo') === modo); });
+      campoPace.hidden = modo !== 'ritmo';
+      rotuloKm.textContent = modo === 'ritmo' ? 'Numa corrida de (km)' : 'Distância numa corrida (km)';
+      var rec = Dados.recordesCorrida();
+      infoCorrida.textContent = 'Seus recordes: ' + (rec.distancia ? rec.distancia.valor.toLocaleString('pt-BR') + ' km' : 'sem corridas ainda') + (rec.pace ? ' · melhor ritmo ' + UI.fmtTempoVideo(rec.pace.valor) + '/km' : '') + '. Vale a partir de hoje e é batida sozinha ao registrar a corrida.';
+      if (cor) { titulo.placeholder = (tituloCorrida() || 'Ex.: Correr 10 km') + (tituloCorrida() ? ' (ou escreva o seu)' : ''); return; }
       // Meta de medida: sentido deduzido do valor atual (alvo acima = ganhar; abaixo = perder), até você escolher.
       var c = Dados.campoMedida(selCampo.value), u = Dados.ultimaMedida(c[0]), v = UI.lerValor(alvoMedida.value);
       if (!sentidoEscolhido && u && v > 0) sentido = v < u.valor ? 'descer' : 'subir';
@@ -87,7 +115,7 @@ var Metas = (function () {
       titulo.placeholder = pr ? (b ? tituloPR(b, UI.lerValor(alvoCarga.value) || 0, Number(alvoReps.value) || (corpo ? 12 : 1)) + ' (ou escreva o seu)' : 'Ex.: Supino com 50 kg') : 'Ex.: Correr 10 km';
     }
     [selEx, alvoCarga, alvoReps].forEach(function (c) { c.addEventListener('input', atualizar); c.addEventListener('change', atualizar); });
-    var segTipo = el('div', { class: 'segmentado' }, [['livre', 'Livre'], ['pr', 'Recorde (PR)'], ['medida', 'Medida corporal']].map(function (o, i, arr) {
+    var segTipo = el('div', { class: 'segmentado' }, [['livre', 'Livre'], ['pr', 'Recorde (PR)'], ['corrida', 'Corrida'], ['medida', 'Medida corporal']].map(function (o, i, arr) {
       return el('button', { type: 'button', class: tipo === o[0] ? 'ativo' : '', text: o[1], onclick: function (ev) {
         tipo = o[0];
         Array.prototype.forEach.call(ev.currentTarget.parentNode.children, function (b, j) { b.classList.toggle('ativo', arr[j][0] === tipo); });
@@ -110,6 +138,12 @@ var Metas = (function () {
         if (!(v > 0)) { UI.aviso('Informe o alvo.'); alvoMedida.focus(); return false; }
         campos.campo = selCampo.value; campos.alvoMedida = v; campos.sentido = sentido;
         campos.titulo = titulo.value.trim() || tituloMedida();
+      } else if (tipo === 'corrida') {
+        var km = UI.lerValor(alvoKm.value), pace = UI.lerTempoVideo(alvoPace.value);
+        if (modo === 'distancia' && !(km > 0)) { UI.aviso('Informe a distância.'); alvoKm.focus(); return false; }
+        if (modo === 'ritmo' && !(pace > 0)) { UI.aviso('Informe o ritmo, ex.: 4:45.'); alvoPace.focus(); return false; }
+        campos.modo = modo; campos.alvoKm = km > 0 ? km : 0; campos.alvoPace = pace;
+        campos.titulo = titulo.value.trim() || tituloCorrida();
       } else if (!titulo.value.trim()) { titulo.focus(); return false; }
       var antes = m ? m.concluida : false;
       var salva = Dados.salvarMeta(campos, id);
@@ -124,6 +158,7 @@ var Metas = (function () {
       el('div', { class: 'campo' }, [el('span', { class: 'campo-rotulo', text: 'Tipo' }), segTipo]),
       blocoPR,
       blocoMedida,
+      blocoCorrida,
       UI.campo('Meta', titulo),
       el('div', { class: 'campos-linha' }, [campoArea, UI.campo('Dificuldade', selDif, 'Quanto mais difícil, mais XP ao concluir.')]),
       UI.campo('Prazo (opcional)', prazo),
@@ -143,19 +178,20 @@ var Metas = (function () {
   }
 
   function cartao(m) {
-    var d = dificuldade(m.dificuldade), hoje = UI.hoje(), ehPR = m.tipo === 'pr', ehMedida = m.tipo === 'medida';
+    var d = dificuldade(m.dificuldade), hoje = UI.hoje(), ehPR = m.tipo === 'pr', ehMedida = m.tipo === 'medida', ehCorrida = m.tipo === 'corrida';
+    var pc = ehCorrida ? Dados.progressoMetaCorrida(m) : null;
     var pm = ehMedida ? Dados.progressoMetaMedida(m) : null;
     function val(v) { return Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' ' + pm.campo[2]; }
     var atrasada = !m.concluida && m.prazo && m.prazo < hoje;
     var prazo = m.concluida ? (ehPR ? 'Batida em ' : 'Concluída em ') + UI.fmtData(m.dataConclusao)
       : m.prazo ? (atrasada ? 'Prazo vencido em ' : 'Até ') + UI.fmtData(m.prazo) : 'Sem prazo';
     var p = ehPR ? Dados.progressoMetaPR(m) : null;
-    var marca = ehPR || ehMedida
-      ? el('span', { class: 'btn-check auto' + (m.concluida ? ' marcado' : ''), title: m.concluida ? 'Batida' : ehPR ? 'Batida sozinha ao registrar o treino' : 'Batida sozinha no registro semanal' }, UI.icone('check'))
+    var marca = ehPR || ehMedida || ehCorrida
+      ? el('span', { class: 'btn-check auto' + (m.concluida ? ' marcado' : ''), title: m.concluida ? 'Batida' : ehMedida ? 'Batida sozinha no registro semanal' : 'Batida sozinha ao registrar o treino' }, UI.icone('check'))
       : el('button', { type: 'button', class: 'btn-check' + (m.concluida ? ' marcado' : ''), title: m.concluida ? 'Reabrir' : 'Concluir meta', onclick: function () { alternar(m); } }, UI.icone('check'));
     return el('div', { class: 'meta dif-' + m.dificuldade + (m.concluida ? ' concluida' : '') }, [
       marca,
-      UI.simboloMeta(ehPR ? 'pr' : ehMedida ? 'medida' : m.area),
+      UI.simboloMeta(ehPR ? 'pr' : ehMedida ? 'medida' : 'treino'),
       el('button', { type: 'button', class: 'meta-corpo', title: 'Editar', onclick: function () { editar(m.id); } }, [
         el('span', { class: 'meta-titulo', text: m.titulo }),
         m.descricao ? el('span', { class: 'meta-descricao', text: m.descricao }) : null,
@@ -163,13 +199,18 @@ var Metas = (function () {
           el('span', { text: (p.base ? p.base.nome + ' · ' : '') + 'PR atual: ' + Configuracoes.textoPR(p.pr) + ' · alvo: ' + (p.corpo ? m.alvoReps + ' reps' : kg(m.alvoCarga) + (m.alvoReps > 1 ? ' × ' + m.alvoReps : '')) }),
           UI.barra(p.pct)
         ]) : null,
+        pc ? el('span', { class: 'meta-pr' }, [
+          el('span', { text: m.modo === 'ritmo' ? 'Melhor ritmo em corridas de ' + Math.max(1, m.alvoKm || 0).toLocaleString('pt-BR') + ' km ou mais: ' + (pc.melhor ? UI.fmtTempoVideo(pc.melhor) + '/km' : '—') + ' · alvo: ' + UI.fmtTempoVideo(m.alvoPace) + '/km'
+            : 'Maior distância: ' + (pc.melhor ? pc.melhor.toLocaleString('pt-BR') + ' km' : '—') + ' · alvo: ' + m.alvoKm.toLocaleString('pt-BR') + ' km' }),
+          UI.barra(pc.pct)
+        ]) : null,
         pm ? el('span', { class: 'meta-pr' }, [
           el('span', { text: pm.campo[1] + ' · ' + (pm.inicial != null ? 'início: ' + val(pm.inicial) + ' · ' : '') + 'atual: ' + (pm.atual ? val(pm.atual.valor) : '—') + ' · alvo: ' + val(m.alvoMedida) + (m.sentido === 'descer' ? ' ou menos' : ' ou mais') }),
           UI.barra(pm.pct)
         ]) : null,
         el('span', { class: 'meta-rodape' }, [
-          UI.selo(ehPR ? 'Recorde' : ehMedida ? 'Medida' : nomeArea(m.area), 'info'),
-          ehPR || ehMedida ? UI.selo('automática', 'neutro') : null,
+          UI.selo(ehPR ? 'Recorde' : ehMedida ? 'Medida' : ehCorrida ? 'Corrida' : nomeArea(m.area), 'info'),
+          ehPR || ehMedida || ehCorrida ? UI.selo('automática', 'neutro') : null,
           UI.selo(d[1], 'neutro'),
           el('span', { class: 'meta-prazo' + (atrasada ? ' negativo' : ''), text: prazo })
         ])
@@ -179,7 +220,7 @@ var Metas = (function () {
   }
 
   function render(raiz) {
-    var r = Patentes.calcular(), todas = Dados.db.metas;
+    var r = Patentes.calcular(), todas = Dados.metas();
     var daArea = todas.filter(function (m) { return area === 'todas' || m.area === area; });
     // Da mais fácil para a mais difícil e, dentro da mesma dificuldade, em ordem alfabética.
     var ordemDif = {};
