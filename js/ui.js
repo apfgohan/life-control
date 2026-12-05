@@ -141,6 +141,19 @@ var UI = (function () {
     return t === '' ? NaN : parseFloat(t);
   }
   // Tempo de descanso: lê "45s", "45", "2m", "2 min", "1:30", "1m30s" em segundos (NaN se não der; '' = 0).
+  // Posição num vídeo: "1:35", "1:02:10" ou só segundos ("95") → segundos; inválido → NaN.
+  function lerTempoVideo(texto) {
+    var s = String(texto || '').trim();
+    if (/^\d+$/.test(s)) return Number(s);
+    var p = s.split(':');
+    if (p.length < 2 || p.length > 3 || p.some(function (x) { return !/^\d+$/.test(x); })) return NaN;
+    return p.length === 2 ? Number(p[0]) * 60 + Number(p[1]) : Number(p[0]) * 3600 + Number(p[1]) * 60 + Number(p[2]);
+  }
+  function fmtTempoVideo(seg) {
+    seg = Math.max(0, Math.round(Number(seg) || 0));
+    var h = Math.floor(seg / 3600), m = Math.floor(seg % 3600 / 60), s = seg % 60;
+    return (h ? h + ':' + pad(m) : m) + ':' + pad(s);
+  }
   function lerTempo(texto) {
     var t = String(texto == null ? '' : texto).toLowerCase().replace(/\s+/g, '').replace(',', '.');
     if (!t) return 0;
@@ -315,7 +328,7 @@ var UI = (function () {
     el: el, icone: icone, simboloMeta: simboloMeta,
     hoje: hoje, somarDias: somarDias, diasEntre: diasEntre, fmtData: fmtData, haQuanto: haQuanto,
     fmtPct: fmtPct, fmtNum: fmtNum, fmtDuracao: fmtDuracao, pad: pad,
-    lerTempo: lerTempo, fmtTempo: fmtTempo, campoTempo: campoTempo,
+    lerTempo: lerTempo, fmtTempo: fmtTempo, campoTempo: campoTempo, lerTempoVideo: lerTempoVideo, fmtTempoVideo: fmtTempoVideo,
     fmtMoeda: fmtMoeda, fmtCurto: fmtCurto, lerValor: lerValor, campoValor: campoValor,
     MESES: MESES, nomeMes: nomeMes, somarMeses: somarMeses, fmtDiaMes: fmtDiaMes,
     barra: barra, cartao: cartao, selo: selo, botao: botao, botaoEngrenagem: botaoEngrenagem, metrica: metrica,

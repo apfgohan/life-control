@@ -125,6 +125,22 @@ var Treinos = (function () {
     } }], { icone: t.tipo === 'tcat' ? 'alvo' : 'halter', subtitulo: t.nome });
   }
 
+  // Abrir um treino só para ver: o cronômetro só começa no botão Iniciar treino.
+  function abrir(t) {
+    var atual = Dados.treinoEmAndamento();
+    if (atual && atual.treinoId === t.id) { location.hash = '#/treino'; return; }
+    if (t.tipo === 'tcat') { registrarFeito(t); return; }
+    if (t.tipo === 'corrida') {
+      UI.modal(t.nome, el('p', { class: 'modal-desc', text: 'Iniciar começa o cronômetro agora. Se a corrida já foi feita, registre a distância e o tempo.' }), [
+        { texto: 'Cancelar', classe: 'btn-secundario' },
+        { texto: 'Registrar corrida feita', classe: 'btn-secundario', acao: function () { setTimeout(function () { registrarFeito(t); }, 0); } },
+        { texto: 'Iniciar corrida', classe: 'btn-primario', acao: function () { iniciar(t.id); } }
+      ], { icone: 'play' });
+      return;
+    }
+    location.hash = '#/treinos/' + t.id;
+  }
+
   // ---------- Cadastro: lista de treinos ----------
   function editarTreino(id) {
     var t = id ? Dados.treino(id) : null;
@@ -393,8 +409,9 @@ var Treinos = (function () {
     ]));
     else {
       raiz.appendChild(el('div', { class: 'lista-exercicios' }, exs.map(function (e, i) {
-        var u = Dados.ultimoResultado(e.id), pr = e.baseId ? Dados.prDaBase(e.baseId) : null;
-        return el('div', { class: 'exercicio-cartao' }, [
+        var u = Dados.ultimoResultado(e.id), pr = e.baseId ? Dados.prDaBase(e.baseId) : null, b = Dados.base(e.baseId);
+        var areaVideo = el('div', { class: 'exercicio-video', hidden: true });
+        var cartao = el('div', { class: 'exercicio-cartao' }, [
           el('span', { class: 'exercicio-numero', text: i + 1 }),
           el('button', { type: 'button', class: 'exercicio-corpo', title: 'Editar', onclick: function () { editarExercicio(t.id, e.id); } }, [
             el('span', { class: 'exercicio-nome', text: e.nome }),
@@ -402,10 +419,15 @@ var Treinos = (function () {
             el('span', { class: 'exercicio-series', text: resumoSeries(e) })
           ]),
           el('div', { class: 'treino-cartao-acoes' }, [
+            b && b.video ? el('button', { type: 'button', class: 'btn-icone btn-video', title: 'Ver a execução', onclick: function () {
+              areaVideo.hidden = !areaVideo.hidden;
+              if (!areaVideo.hidden && !areaVideo.firstChild) areaVideo.appendChild(Configuracoes.videoExecucao(b.video));
+            } }, UI.icone('play')) : null,
             el('button', { type: 'button', class: 'btn-icone', title: 'Subir', onclick: function () { Dados.moverExercicio(t.id, e.id, -1); App.atualizar(); } }, UI.icone('subir')),
             el('button', { type: 'button', class: 'btn-icone', title: 'Descer', onclick: function () { Dados.moverExercicio(t.id, e.id, 1); App.atualizar(); } }, UI.icone('descer'))
           ])
         ]);
+        return el('div', { class: 'exercicio-bloco' }, [cartao, areaVideo]);
       })));
       raiz.appendChild(el('button', { type: 'button', class: 'btn-adicionar-linha', onclick: function () { editarExercicio(t.id); } }, '+ Adicionar exercício'));
     }
@@ -587,6 +609,7 @@ var Treinos = (function () {
       el('h2', { class: 'exercicio-titulo', text: e.nome }),
       el('div', { class: 'exercicio-meta', text: e.series.length + (e.series.length === 1 ? ' série' : ' séries') + ' · ' + nomeEquip(e) }),
       e.obs ? el('div', { class: 'exercicio-obs', text: e.obs }) : null,
+      Configuracoes.videoExecucao((Dados.base(e.baseId) || {}).video),
       el('div', { class: 'ultimo-resultado' }, [
         el('span', { text: 'Último treino' }),
         el('strong', { text: u ? resultado(u.carga, u.reps, u.semCarga, true) : 'Primeira vez' }),
@@ -646,7 +669,7 @@ var Treinos = (function () {
       ]),
       lista.length ? el('div', { class: 'grade-iniciar' }, lista.map(function (t) {
         var ultimo = Dados.historico(t.id)[0];
-        return el('button', { type: 'button', class: 'iniciar-treino', onclick: function () { iniciar(t.id); } }, [
+        return el('button', { type: 'button', class: 'iniciar-treino', onclick: function () { abrir(t); } }, [
           el('span', { class: 'iniciar-treino-nome', text: t.nome }),
           el('span', { class: 'iniciar-treino-meta', text: (t.tipo === 'tcat' ? 'Toque para registrar · ' : '') + (ultimo ? 'Último: ' + UI.haQuanto(ultimo.data).toLowerCase() : 'Ainda não feito') })
         ]);

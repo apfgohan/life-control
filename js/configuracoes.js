@@ -98,16 +98,38 @@ var Configuracoes = (function () {
   // Cadastro de um exercício da biblioteca. aoSalvar(b) é chamado depois de salvar (usado pelo editor de treino).
   function editarExercicio(id, grupoPadrao, aoSalvar) {
     var b = Dados.base(id);
-    var grupo = b ? b.grupo : (grupoPadrao && grupoPadrao !== 'todos' ? grupoPadrao : 'torso'), equipamento = b ? b.equipamento : 'livre';
+    var grupo = b ? b.grupo : (grupoPadrao && grupoPadrao !== 'todos' ? grupoPadrao : 'peito'), equipamento = b ? b.equipamento : 'livre';
     var nome = el('input', { type: 'text', value: b ? b.nome : '', placeholder: 'Ex.: Supino reto', maxLength: 60 });
     var obs = el('input', { type: 'text', value: b ? b.obs || '' : '', placeholder: 'Ex.: pegada fechada, banco 30° (opcional)', maxLength: 120 });
+    // Vídeo de execução: link do YouTube e o trecho (início e fim) em que o exercício aparece.
+    var v = b && b.video;
+    var link = el('input', { type: 'url', value: v ? v.url : '', placeholder: 'https://www.youtube.com/watch?v=… (opcional)' });
+    var ini = el('input', { type: 'text', value: v ? UI.fmtTempoVideo(v.inicio) : '', placeholder: 'ex.: 1:35' });
+    var fim = el('input', { type: 'text', value: v && v.fim ? UI.fmtTempoVideo(v.fim) : '', placeholder: 'ex.: 2:10' });
+    var previa = el('div', { class: 'video-previa' });
+    function lerVideo() {
+      if (!link.value.trim()) return null;
+      return { url: link.value.trim(), inicio: ini.value.trim() ? UI.lerTempoVideo(ini.value) : NaN, fim: fim.value.trim() ? UI.lerTempoVideo(fim.value) : NaN };
+    }
+    function atualizarPrevia() {
+      previa.innerHTML = '';
+      var lido = lerVideo(), id = lido && Dados.idYoutube(lido.url);
+      if (!lido) return;
+      if (!id) { previa.appendChild(el('span', { class: 'campo-ajuda negativo', text: 'Não reconheci o link do YouTube.' })); return; }
+      if (!ini.value.trim() && Dados.tempoDoLink(lido.url)) ini.value = UI.fmtTempoVideo(Dados.tempoDoLink(lido.url));
+      previa.appendChild(videoExecucao({ id: id, inicio: UI.lerTempoVideo(ini.value) || 0, fim: UI.lerTempoVideo(fim.value) || null }));
+    }
+    [link, ini, fim].forEach(function (c) { c.addEventListener('change', atualizarPrevia); });
     var pr = b ? Dados.prDaBase(b.id) : null;
     var usado = b ? Dados.treinosComBase(b.id) : [];
     var botoes = [{ texto: 'Cancelar', classe: 'btn-secundario' }, { texto: 'Salvar', classe: 'btn-primario', acao: function () {
       if (!nome.value.trim()) { nome.focus(); return false; }
       var repetido = Dados.biblioteca(null, true).filter(function (x) { return x.id !== id && x.nome.trim().toLowerCase() === nome.value.trim().toLowerCase(); })[0];
       if (repetido) { UI.aviso('Já existe "' + repetido.nome + '" na biblioteca.'); nome.focus(); return false; }
-      var salvo = Dados.salvarBase({ nome: nome.value, grupo: grupo, equipamento: equipamento, obs: obs.value }, id);
+      var vid = lerVideo();
+      if (vid && !Dados.idYoutube(vid.url)) { UI.aviso('Não reconheci o link do YouTube.'); link.focus(); return false; }
+      if (vid && (ini.value.trim() && isNaN(vid.inicio) || fim.value.trim() && isNaN(vid.fim))) { UI.aviso('Tempo inválido. Use minutos:segundos, ex.: 1:35.'); return false; }
+      var salvo = Dados.salvarBase({ nome: nome.value, grupo: grupo, equipamento: equipamento, obs: obs.value, video: vid }, id);
       if (aoSalvar) aoSalvar(salvo); else App.atualizar();
     } }];
     if (b) botoes.unshift({ texto: 'Excluir', classe: 'btn-perigo btn-esquerda', acao: function () {
@@ -122,12 +144,44 @@ var Configuracoes = (function () {
       el('div', { class: 'campo' }, [el('span', { class: 'campo-rotulo', text: 'Equipamento' }), segmentado(Dados.EQUIPAMENTOS, equipamento, function (v) { equipamento = v; }),
         el('span', { class: 'campo-ajuda', text: 'Máquina: cargas de ' + Dados.PASSO_MAQUINA + ' em ' + Dados.PASSO_MAQUINA + ' kg, arredondadas para baixo. Peso do corpo: só repetições.' })]),
       UI.campo('Observação', obs),
+      el('div', { class: 'campo' }, [
+        el('span', { class: 'campo-rotulo', text: 'Vídeo de execução' }),
+        link,
+        el('div', { class: 'campos-linha' }, [UI.campo('Começa em', ini), UI.campo('Termina em', fim)]),
+        el('span', { class: 'campo-ajuda', text: 'Cole o link do YouTube e marque o trecho em que o exercício é executado. O vídeo toca só esse trecho.' }),
+        previa
+      ]),
       b ? el('div', { class: 'registro-resumo' }, [
         UI.metrica('Recorde (PR)', textoPR(pr)),
         UI.metrica('Nos treinos', usado.length ? usado.map(function (t) { return t.nome; }).join(', ') : 'nenhum')
       ]) : null
     ], botoes, { icone: 'halter', subtitulo: 'Cadastre uma vez e use em qualquer treino. O PR vem de todos os treinos registrados.' });
     if (!b) nome.focus();
+    atualizarPrevia();
+  }
+
+  // Player do trecho de execução: mostra a capa; ao tocar, carrega o vídeo só naquele trecho (sem som, repetível).
+  function videoExecucao(v) {
+    if (!v || !v.id) return null;
+    var caixa = el('div', { class: 'video-execucao' });
+    var trecho = UI.fmtTempoVideo(v.inicio || 0) + (v.fim ? '–' + UI.fmtTempoVideo(v.fim) : '');
+    function capa() {
+      caixa.innerHTML = '';
+      caixa.appendChild(el('button', { type: 'button', class: 'video-capa', title: 'Ver a execução', onclick: tocar, style: { backgroundImage: 'url(https://i.ytimg.com/vi/' + v.id + '/hqdefault.jpg)' } }, [
+        el('span', { class: 'video-play', text: '▶' }), el('span', { class: 'video-trecho', text: 'Execução · ' + trecho })
+      ]));
+    }
+    function tocar() {
+      var src = 'https://www.youtube-nocookie.com/embed/' + v.id + '?autoplay=1&mute=1&playsinline=1&rel=0&modestbranding=1&start=' + (v.inicio || 0) + (v.fim ? '&end=' + v.fim : '') + '&_=' + Date.now();
+      caixa.innerHTML = '';
+      caixa.appendChild(el('iframe', { class: 'video-iframe', src: src, title: 'Vídeo de execução', allow: 'autoplay; encrypted-media; picture-in-picture', allowFullscreen: true, referrerpolicy: 'strict-origin-when-cross-origin' }));
+      caixa.appendChild(el('div', { class: 'video-acoes' }, [
+        UI.botao('Repetir trecho', tocar, 'btn-secundario btn-mini', 'historico'),
+        UI.botao('Fechar vídeo', capa, 'btn-contorno btn-mini')
+      ]));
+    }
+    capa();
+    return caixa;
   }
 
   function painelExercicios() {
@@ -143,7 +197,7 @@ var Configuracoes = (function () {
         el('span', { class: 'biblioteca-texto' }, [
           el('span', { class: 'exercicio-nome', text: b.nome }),
           el('span', { class: 'exercicio-meta', text: [Dados.EQUIPAMENTOS.filter(function (q) { return q[0] === b.equipamento; })[0][1],
-            usado.length ? usado.map(function (t) { return t.nome; }).join(', ') : 'em nenhum treino'].filter(Boolean).join(' · ') })
+            usado.length ? usado.map(function (t) { return t.nome; }).join(', ') : 'em nenhum treino', b.video ? '▶ vídeo' : null].filter(Boolean).join(' · ') })
         ]),
         el('span', { class: 'biblioteca-pr' + (pr ? '' : ' vazio-pr') }, [UI.icone('trofeu'), el('span', { text: pr ? textoPR(pr) : '—' })])
       ]);
@@ -175,5 +229,5 @@ var Configuracoes = (function () {
     raiz.appendChild(painelSeries());
   }
 
-  return { render: render, editarExercicio: editarExercicio, textoPR: textoPR, nomeGrupo: nomeGrupo };
+  return { render: render, editarExercicio: editarExercicio, textoPR: textoPR, nomeGrupo: nomeGrupo, videoExecucao: videoExecucao };
 })();

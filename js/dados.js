@@ -15,7 +15,8 @@ var Dados = (function () {
       // Treinos cadastrados. Musculação: exercícios com séries em % da carga principal (a série de 100%).
       // Biblioteca de exercícios (Configurações), por grupamento. Os treinos usam exercícios daqui (baseId),
       // e o recorde pessoal (PR) de cada um é calculado de todos os treinos registrados.
-      exercicios: [],   // { id, nome, grupo: 'bracos'|'torso'|'pernas', equipamento, obs, arquivado, criadoEm }
+      exercicios: [],   // { id, nome, grupo: 'peito'|'costas'|'ombros'|'biceps'|'triceps'|'pernas', equipamento, obs,
+                        //   video: { id (YouTube), url, inicio, fim (segundos do trecho da execução) }, arquivado, criadoEm }
       treinos: [],      // { id, nome, tipo: 'musculacao'|'corrida', ordem, arquivado, criadoEm,
                         //   exercicios: [{ id, baseId, nome, equipamento: 'maquina'|'livre', carga, obs,
                         //                  series: [{ rotulo, pct, reps, descanso (segundos depois desta série) }] }] }
@@ -281,14 +282,45 @@ var Dados = (function () {
   }
 
   // ---------- Biblioteca de exercícios e recordes (PR) ----------
-  var GRUPOS = [['bracos', 'Braços'], ['torso', 'Torso'], ['pernas', 'Pernas']];
+  var GRUPOS = [['peito', 'Peito'], ['costas', 'Costas'], ['ombros', 'Ombros'], ['biceps', 'Bíceps'], ['triceps', 'Tríceps'], ['pernas', 'Pernas']];
   function semAcento(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(); }
   // Para os exercícios que já existiam: um palpite do grupamento pelo nome (dá para trocar em Configurações).
   function adivinharGrupo(nome) {
     var n = semAcento(nome);
     if (/agach|squat|leg|stiff|panturr|gemeo|extensora|flexora|afundo|passada|lunge|bulgar|hack|glute|abdutor|adutor|coxa|terra|elevacao pelvica|hip thrust|cadeira|mesa flex/.test(n)) return 'pernas';
-    if (/rosca|bicep|tricep|martelo|antebraco|scott|curl|frances|testa|punho/.test(n)) return 'bracos';
-    return 'torso';
+    if (/tricep|frances|testa|coice|mergulho|paralela|pulley corda|extensao de cotovelo|kickback/.test(n)) return 'triceps';
+    if (/rosca|bicep|martelo|antebraco|scott|curl|punho/.test(n)) return 'biceps';
+    if (/desenvolvimento|elevacao lateral|elevacao frontal|lateral raise|militar|arnold|face pull|crucifixo inverso|voador inverso|deltoide|ombro|encolhimento/.test(n)) return 'ombros';
+    if (/remada|puxada|pulldown|pull down|barra fixa|pull up|chin|row|serrote|pullover|lombar|hiperextensao|costas/.test(n)) return 'costas';
+    if (/supino|crucifixo|peck|fly|flexao|crossover|peito|chest|voador/.test(n)) return 'peito';
+    return 'peito';
+  }
+  // Grupamentos antigos (braços / torso) passam para os novos pelo nome do exercício.
+  function grupoValido(g) { return GRUPOS.some(function (x) { return x[0] === g; }); }
+  function migrarGrupo(b) {
+    if (grupoValido(b.grupo)) return false;
+    var palpite = adivinharGrupo(b.nome);
+    if (b.grupo === 'bracos' && palpite !== 'triceps') palpite = 'biceps';
+    if (b.grupo === 'torso' && (palpite === 'biceps' || palpite === 'triceps' || palpite === 'pernas')) palpite = 'peito';
+    b.grupo = palpite;
+    return true;
+  }
+  // Vídeo de execução (trecho de um vídeo do YouTube): { id, inicio, fim } em segundos.
+  function idYoutube(url) {
+    var s = String(url || '').trim(), m = s.match(/(?:youtu\.be\/|v=|\/embed\/|\/shorts\/|\/live\/)([A-Za-z0-9_-]{11})/);
+    if (m) return m[1];
+    return /^[A-Za-z0-9_-]{11}$/.test(s) ? s : null;
+  }
+  // Tempo dentro do link (?t=95, &t=1m35s, #t=1:35).
+  function tempoDoLink(url) {
+    var m = String(url || '').match(/[?&#](?:t|start)=([0-9hms:]+)/);
+    if (!m) return null;
+    var t = m[1];
+    if (/^\d+$/.test(t)) return Number(t);
+    var p = t.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
+    if (p && (p[1] || p[2] || p[3])) return (Number(p[1]) || 0) * 3600 + (Number(p[2]) || 0) * 60 + (Number(p[3]) || 0);
+    var c = t.split(':').map(Number);
+    return c.length === 2 ? c[0] * 60 + c[1] : c.length === 3 ? c[0] * 3600 + c[1] * 60 + c[2] : null;
   }
   function base(id) { return id ? buscar(db.exercicios, id) : null; }
   function biblioteca(grupo, comArquivados) {
@@ -308,6 +340,14 @@ var Dados = (function () {
     if (GRUPOS.some(function (g) { return g[0] === campos.grupo; })) b.grupo = campos.grupo;
     if (campos.equipamento) b.equipamento = campos.equipamento === 'maquina' || campos.equipamento === 'corpo' ? campos.equipamento : 'livre';
     b.obs = texto(campos.obs);
+    if (campos.video !== undefined) {
+      var vid = campos.video && idYoutube(campos.video.url);
+      if (vid) {
+        var ini = Number(campos.video.inicio), fim = Number(campos.video.fim);
+        if (!(ini >= 0)) ini = tempoDoLink(campos.video.url) || 0;
+        b.video = { id: vid, url: texto(campos.video.url), inicio: Math.round(ini), fim: fim > ini ? Math.round(fim) : null };
+      } else delete b.video;
+    }
     b.arquivado = false;
     // Os treinos que usam este exercício passam a mostrar o nome e o equipamento novos.
     db.treinos.forEach(function (t) { t.exercicios.forEach(function (e) { if (e.baseId === b.id) { e.nome = b.nome; e.equipamento = b.equipamento; if (b.equipamento === 'corpo') e.carga = 0; } }); });
@@ -337,6 +377,7 @@ var Dados = (function () {
   // e liga os registros antigos a ela.
   function migrarBiblioteca() {
     var mudou = false;
+    db.exercicios.forEach(function (b) { if (migrarGrupo(b)) mudou = true; });
     function porNome(nome, equipamento) {
       var n = semAcento(nome);
       return db.exercicios.filter(function (b) { return semAcento(b.nome) === n; })[0] || (mudou = true, novaBase(nome, null, equipamento));
@@ -1060,7 +1101,7 @@ var Dados = (function () {
     cumprimentoNaSemana: cumprimentoNaSemana, habito: habito, habitos: habitos, salvarHabito: salvarHabito, excluirHabito: excluirHabito,
     marcarHabito: marcarHabito, habitoValeNoDia: habitoValeNoDia, progressoHabito: progressoHabito, sequenciaHabito: sequenciaHabito,
     xpDosHabitos: xpDosHabitos, diaDaSemana: diaDaSemana,
-    GRUPOS: GRUPOS, base: base, biblioteca: biblioteca, salvarBase: salvarBase, excluirBase: excluirBase, treinosComBase: treinosComBase,
+    GRUPOS: GRUPOS, idYoutube: idYoutube, tempoDoLink: tempoDoLink, base: base, biblioteca: biblioteca, salvarBase: salvarBase, excluirBase: excluirBase, treinosComBase: treinosComBase,
     baseDoExercicio: baseDoExercicio, resultadosDaBase: resultadosDaBase, prDaBase: prDaBase, progressoMetaPR: progressoMetaPR,
     CAMPOS_MEDIDA: CAMPOS_MEDIDA, campoMedida: campoMedida, ultimaMedida: ultimaMedida, progressoMetaMedida: progressoMetaMedida, metasRecemBatidas: metasRecemBatidas,
     FAIXAS_MES: FAIXAS_MES, faixaDoPct: faixaDoPct, resumoDoMes: resumoDoMes

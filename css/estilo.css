@@ -888,3 +888,17 @@ h1, h2, p { margin: 0; }
 .mes-grade { grid-column: 1 / -1; gap: 4px; }
 .mes-grade .caixa { width: 20px; height: 20px; }
 @media (max-width: 700px) { .mes-grade .caixa { width: 18px; height: 18px; } }
+
+/* ---------- Vídeo de execução ---------- */
+.video-execucao { display: flex; flex-direction: column; gap: 8px; }
+.video-capa { position: relative; width: 100%; max-width: 560px; aspect-ratio: 16 / 9; border: 1px solid var(--borda); border-radius: 12px; background: #000 center / cover no-repeat; cursor: pointer; overflow: hidden; padding: 0; }
+.video-capa::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.1), rgba(0,0,0,.55)); }
+.video-play { position: absolute; z-index: 1; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,.92); color: #c4302b; display: flex; align-items: center; justify-content: center; font-size: 22px; padding-left: 4px; }
+.video-trecho { position: absolute; z-index: 1; left: 10px; bottom: 8px; color: #fff; font-size: 12px; font-weight: 700; }
+.video-iframe { width: 100%; max-width: 560px; aspect-ratio: 16 / 9; border: 0; border-radius: 12px; background: #000; }
+.video-acoes { display: flex; gap: 8px; }
+.video-previa { margin-top: 6px; }
+.exercicio-bloco { display: flex; flex-direction: column; gap: 6px; }
+.exercicio-video { padding: 4px 0 8px 44px; }
+.btn-video { color: #c4302b; }
+@media (max-width: 700px) { .exercicio-video { padding-left: 0; } }
