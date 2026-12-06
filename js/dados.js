@@ -284,12 +284,13 @@ var Dados = (function () {
   }
 
   // ---------- Biblioteca de exercícios e recordes (PR) ----------
-  var GRUPOS = [['peito', 'Peito'], ['costas', 'Costas'], ['ombros', 'Ombros'], ['biceps', 'Bíceps'], ['triceps', 'Tríceps'], ['pernas', 'Pernas']];
+  var GRUPOS = [['peito', 'Peito'], ['costas', 'Costas'], ['ombros', 'Ombros'], ['biceps', 'Bíceps'], ['triceps', 'Tríceps'], ['pernas', 'Pernas'], ['abdomen', 'Abdômen']];
   function semAcento(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(); }
   // Para os exercícios que já existiam: um palpite do grupamento pelo nome (dá para trocar em Configurações).
   function adivinharGrupo(nome) {
     var n = semAcento(nome);
     if (/agach|squat|leg|stiff|panturr|gemeo|extensora|flexora|afundo|passada|lunge|bulgar|hack|glute|abdutor|adutor|coxa|terra|elevacao pelvica|hip thrust|cadeira|mesa flex/.test(n)) return 'pernas';
+    if (/abdom|abdominal|prancha|plank|crunch|infra|supra|obliquo|roda abdominal|elevacao de pernas|canivete/.test(n)) return 'abdomen';
     if (/tricep|frances|testa|coice|mergulho|paralela|pulley corda|extensao de cotovelo|kickback/.test(n)) return 'triceps';
     if (/rosca|bicep|martelo|antebraco|scott|curl|punho/.test(n)) return 'biceps';
     if (/desenvolvimento|elevacao lateral|elevacao frontal|lateral raise|militar|arnold|face pull|crucifixo inverso|voador inverso|deltoide|ombro|encolhimento/.test(n)) return 'ombros';
@@ -325,6 +326,17 @@ var Dados = (function () {
     return c.length === 2 ? c[0] * 60 + c[1] : c.length === 3 ? c[0] * 3600 + c[1] * 60 + c[2] : null;
   }
   function base(id) { return id ? buscar(db.exercicios, id) : null; }
+  // Séries válidas de um treino por grupamento: [{ grupo, nome, series }] (na ordem dos grupamentos).
+  function seriesValidasPorGrupo(treinoId) {
+    var t = treino(treinoId), cont = {};
+    if (!t) return [];
+    t.exercicios.forEach(function (e) {
+      var b = base(e.baseId), g = b ? b.grupo : adivinharGrupo(e.nome);
+      var n = (e.series || []).filter(function (s) { return s.rotulo === 'valida'; }).length;
+      if (n) cont[g] = (cont[g] || 0) + n;
+    });
+    return GRUPOS.filter(function (g) { return cont[g[0]]; }).map(function (g) { return { grupo: g[0], nome: g[1], series: cont[g[0]] }; });
+  }
   function biblioteca(grupo, comArquivados) {
     return db.exercicios.filter(function (b) { return (comArquivados || !b.arquivado) && (!grupo || b.grupo === grupo); })
       .sort(function (a, b) {
@@ -1156,7 +1168,7 @@ var Dados = (function () {
     cumprimentoNaSemana: cumprimentoNaSemana, habito: habito, habitos: habitos, salvarHabito: salvarHabito, excluirHabito: excluirHabito,
     marcarHabito: marcarHabito, habitoValeNoDia: habitoValeNoDia, progressoHabito: progressoHabito, sequenciaHabito: sequenciaHabito,
     xpDosHabitos: xpDosHabitos, diaDaSemana: diaDaSemana,
-    GRUPOS: GRUPOS, idYoutube: idYoutube, tempoDoLink: tempoDoLink, base: base, biblioteca: biblioteca, salvarBase: salvarBase, excluirBase: excluirBase, moverBase: moverBase, treinosComBase: treinosComBase,
+    GRUPOS: GRUPOS, seriesValidasPorGrupo: seriesValidasPorGrupo, idYoutube: idYoutube, tempoDoLink: tempoDoLink, base: base, biblioteca: biblioteca, salvarBase: salvarBase, excluirBase: excluirBase, moverBase: moverBase, treinosComBase: treinosComBase,
     baseDoExercicio: baseDoExercicio, resultadosDaBase: resultadosDaBase, prDaBase: prDaBase, progressoMetaPR: progressoMetaPR,
     progressoMetaCorrida: progressoMetaCorrida, CAMPOS_MEDIDA: CAMPOS_MEDIDA, campoMedida: campoMedida, ultimaMedida: ultimaMedida, progressoMetaMedida: progressoMetaMedida, metasRecemBatidas: metasRecemBatidas,
     FAIXAS_MES: FAIXAS_MES, faixaDoPct: faixaDoPct, resumoDoMes: resumoDoMes
