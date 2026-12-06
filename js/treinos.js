@@ -125,6 +125,17 @@ var Treinos = (function () {
     } }], { icone: t.tipo === 'tcat' ? 'alvo' : 'halter', subtitulo: t.nome });
   }
 
+  // Etiquetas com as séries válidas de cada grupamento do treino ("Peito 6", "Tríceps 4"…).
+  function etiquetasGrupos(t) {
+    if (!t || t.tipo !== 'musculacao') return null;
+    var l = Dados.seriesValidasPorGrupo(t.id);
+    if (!l.length) return null;
+    var total = l.reduce(function (s, g) { return s + g.series; }, 0);
+    return el('span', { class: 'etiquetas-grupos', title: total + (total === 1 ? ' série válida' : ' séries válidas') + ' no treino' }, l.map(function (g) {
+      return el('span', { class: 'etiqueta-grupo g-' + g.grupo, title: g.series + (g.series === 1 ? ' série válida de ' : ' séries válidas de ') + g.nome.toLowerCase(), text: g.nome + ' ' + g.series });
+    }));
+  }
+
   // Abrir um treino só para ver: o cronômetro só começa no botão Iniciar treino.
   function abrir(t) {
     var atual = Dados.treinoEmAndamento();
@@ -187,7 +198,8 @@ var Treinos = (function () {
       } }, [
         el('span', { class: 'treino-cartao-nome', text: t.nome }),
         el('span', { class: 'treino-cartao-meta', text: (t.tipo === 'corrida' ? 'Corrida' : t.tipo === 'tcat' ? 'TCAT · marca o treino do dia' : t.exercicios.length + (t.exercicios.length === 1 ? ' exercício' : ' exercícios'))
-          + ' · ' + (ultimo ? 'último em ' + UI.fmtDiaMes(ultimo.data) + (t.tipo === 'tcat' ? '' : t.tipo === 'corrida' && ultimo.corrida && ultimo.corrida.km ? ' (' + km(ultimo.corrida.km) + ')' : ' (' + duracaoCurta(Dados.duracaoSeg(ultimo)) + ')') : 'ainda não feito') })
+          + ' · ' + (ultimo ? 'último em ' + UI.fmtDiaMes(ultimo.data) + (t.tipo === 'tcat' ? '' : t.tipo === 'corrida' && ultimo.corrida && ultimo.corrida.km ? ' (' + km(ultimo.corrida.km) + ')' : ' (' + duracaoCurta(Dados.duracaoSeg(ultimo)) + ')') : 'ainda não feito') }),
+        etiquetasGrupos(t)
       ]),
       el('div', { class: 'treino-cartao-acoes' }, [
         el('button', { type: 'button', class: 'btn-icone', title: 'Subir na ordem', 'aria-label': 'Subir ' + t.nome, disabled: primeiro, onclick: function () { Dados.moverTreino(t.id, -1); App.atualizar(); } }, UI.icone('subir')),
@@ -411,7 +423,8 @@ var Treinos = (function () {
     raiz.appendChild(el('div', { class: 'pagina-topo' }, [
       el('div', null, [
         el('h1', { class: 'pagina-titulo', text: t.nome }),
-        el('div', { class: 'pagina-subtitulo', text: exs.length + (exs.length === 1 ? ' exercício' : ' exercícios') })
+        el('div', { class: 'pagina-subtitulo', text: exs.length + (exs.length === 1 ? ' exercício' : ' exercícios') }),
+        etiquetasGrupos(t)
       ]),
       el('div', { class: 'pagina-acoes' }, [
         UI.botao('Renomear', function () { editarTreino(t.id); }, 'btn-secundario'),
@@ -694,5 +707,5 @@ var Treinos = (function () {
     ]);
   }
 
-  return { render: render, renderExecucao: renderExecucao, painelInicio: painelInicio, iniciar: iniciar, abrir: abrir, registrarFeito: registrarFeito, cartaoEmAndamento: cartaoEmAndamento, ritmo: ritmo };
+  return { render: render, renderExecucao: renderExecucao, painelInicio: painelInicio, iniciar: iniciar, abrir: abrir, registrarFeito: registrarFeito, cartaoEmAndamento: cartaoEmAndamento, ritmo: ritmo, etiquetasGrupos: etiquetasGrupos };
 })();

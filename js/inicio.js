@@ -76,7 +76,8 @@ var Inicio = (function () {
         feito ? el('span', { class: 'treino-box-selo', text: selo + (dias.length > 1 ? ' (' + dias.length + '×)' : '') })
           : t === sug ? el('span', { class: 'treino-box-tag', text: 'Sugerido' }) : null,
         el('strong', { text: t.nome }),
-        el('span', { text: descricaoTreino(t) })
+        el('span', { class: 'treino-box-desc', text: descricaoTreino(t) }),
+        Treinos.etiquetasGrupos(t)
       ]);
     })), 'cartao-treinos');
   }
