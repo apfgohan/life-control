@@ -318,7 +318,11 @@ var Treinos = (function () {
       selBase.appendChild(el('option', { value: '', text: 'Escolha o exercício…', disabled: true, selected: !baseId }));
       Dados.GRUPOS.forEach(function (g) {
         var doGrupo = Dados.biblioteca(g[0]).filter(function (b) { return noTreino.indexOf(b.id) < 0 || b.id === baseId; });
-        if (doGrupo.length) selBase.appendChild(el('optgroup', { label: g[1] }, doGrupo.map(function (b) { return el('option', { value: b.id, text: b.nome, selected: b.id === baseId }); })));
+        // Marca (✓) os exercícios que já estão em outro treino, com o nome do treino (pode repetir; é só para saber).
+        if (doGrupo.length) selBase.appendChild(el('optgroup', { label: g[1] }, doGrupo.map(function (b) {
+          var outros = Dados.treinosComBase(b.id).filter(function (x) { return x.id !== treinoId; }).map(function (x) { return x.nome; });
+          return el('option', { value: b.id, text: (outros.length ? '✓ ' : '\u2003 ') + b.nome + (outros.length ? '  ·  em ' + outros.join(', ') : ''), selected: b.id === baseId });
+        })));
       });
       selBase.appendChild(el('option', { value: '__novo', text: '+ Cadastrar novo exercício…' }));
     }
@@ -411,7 +415,7 @@ var Treinos = (function () {
     } });
     UI.modal(e ? 'Editar exercício' : 'Adicionar exercício', [
       el('div', { class: 'campo' }, [el('span', { class: 'campo-rotulo', text: 'Exercício' }), selBase, ajudaEquip,
-        el('span', { class: 'campo-ajuda' }, ['Nome, grupamento e equipamento ficam na biblioteca, em ', el('a', { class: 'link', href: '#/configuracoes', text: 'Configurações' }), '.'])]),
+        el('span', { class: 'campo-ajuda' }, ['Nome, grupamento e equipamento ficam na biblioteca, em ', el('a', { class: 'link', href: '#/configuracoes', text: 'Configurações' }), '. ✓ = já usado em outro treino.'])]),
       campoCarga,
       UI.campo('Observação neste treino', obs),
       el('div', { class: 'campo' }, [
