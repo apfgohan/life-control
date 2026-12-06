@@ -75,6 +75,7 @@ var Inicio = (function () {
       return el('button', { type: 'button', class: 'treino-box' + (feito ? ' feito' : '') + (t === sug ? ' sugerido' : ''), title: feito ? 'Já feito nesta semana' : 'Ver o treino', onclick: function () { Treinos.abrir(t); } }, [
         feito ? el('span', { class: 'treino-box-selo', text: selo + (dias.length > 1 ? ' (' + dias.length + '×)' : '') })
           : t === sug ? el('span', { class: 'treino-box-tag', text: 'Sugerido' }) : null,
+        Treinos.seloTempo(t),
         el('strong', { text: t.nome }),
         el('span', { class: 'treino-box-desc', text: descricaoTreino(t) }),
         Treinos.etiquetasGrupos(t)

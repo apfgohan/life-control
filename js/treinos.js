@@ -125,6 +125,19 @@ var Treinos = (function () {
     } }], { icone: t.tipo === 'tcat' ? 'alvo' : 'halter', subtitulo: t.nome });
   }
 
+  // Selo com o tempo estimado do treino ("~52 min", "~1h05").
+  function textoTempoEstimado(seg) {
+    var min = Math.round(seg / 60);
+    return '~' + (min >= 60 ? Math.floor(min / 60) + 'h' + UI.pad(min % 60) : min + ' min');
+  }
+  function seloTempo(t) {
+    if (!t || t.tipo !== 'musculacao') return null;
+    var e = Dados.tempoEstimado(t.id);
+    if (!e.total) return null;
+    function m(s) { return Math.round(s / 60) + ' min'; }
+    return el('span', { class: 'selo-tempo', title: 'Tempo estimado: ' + m(e.execucao) + ' de séries (' + e.series + ' × 1 min), ' + m(e.descanso) + ' de descanso, ' + m(e.extra) + ' extra (15 s por descanso) e ' + m(e.trocas) + ' de troca de aparelho', text: textoTempoEstimado(e.total) });
+  }
+
   // Etiquetas com as séries válidas de cada grupamento do treino ("Peito 6", "Tríceps 4"…).
   function etiquetasGrupos(t) {
     if (!t || t.tipo !== 'musculacao') return null;
@@ -196,7 +209,7 @@ var Treinos = (function () {
       el('button', { type: 'button', class: 'treino-cartao-corpo', title: t.tipo === 'musculacao' ? 'Editar exercícios' : 'Editar', onclick: function () {
         if (t.tipo === 'musculacao') location.hash = '#/treinos/' + t.id; else editarTreino(t.id);
       } }, [
-        el('span', { class: 'treino-cartao-nome', text: t.nome }),
+        el('span', { class: 'treino-cartao-nome' }, [t.nome, seloTempo(t)]),
         el('span', { class: 'treino-cartao-meta', text: (t.tipo === 'corrida' ? 'Corrida' : t.tipo === 'tcat' ? 'TCAT · marca o treino do dia' : t.exercicios.length + (t.exercicios.length === 1 ? ' exercício' : ' exercícios'))
           + ' · ' + (ultimo ? 'último em ' + UI.fmtDiaMes(ultimo.data) + (t.tipo === 'tcat' ? '' : t.tipo === 'corrida' && ultimo.corrida && ultimo.corrida.km ? ' (' + km(ultimo.corrida.km) + ')' : ' (' + duracaoCurta(Dados.duracaoSeg(ultimo)) + ')') : 'ainda não feito') }),
         etiquetasGrupos(t)
@@ -422,7 +435,7 @@ var Treinos = (function () {
     raiz.appendChild(el('a', { class: 'link voltar-link', href: '#/treinos', text: '‹ Treinos' }));
     raiz.appendChild(el('div', { class: 'pagina-topo' }, [
       el('div', null, [
-        el('h1', { class: 'pagina-titulo', text: t.nome }),
+        el('h1', { class: 'pagina-titulo titulo-com-selo' }, [t.nome, seloTempo(t)]),
         el('div', { class: 'pagina-subtitulo', text: exs.length + (exs.length === 1 ? ' exercício' : ' exercícios') }),
         etiquetasGrupos(t)
       ]),
@@ -707,5 +720,5 @@ var Treinos = (function () {
     ]);
   }
 
-  return { render: render, renderExecucao: renderExecucao, painelInicio: painelInicio, iniciar: iniciar, abrir: abrir, registrarFeito: registrarFeito, cartaoEmAndamento: cartaoEmAndamento, ritmo: ritmo, etiquetasGrupos: etiquetasGrupos };
+  return { render: render, renderExecucao: renderExecucao, painelInicio: painelInicio, iniciar: iniciar, abrir: abrir, registrarFeito: registrarFeito, cartaoEmAndamento: cartaoEmAndamento, ritmo: ritmo, etiquetasGrupos: etiquetasGrupos, seloTempo: seloTempo };
 })();

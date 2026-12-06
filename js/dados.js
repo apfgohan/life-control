@@ -326,6 +326,25 @@ var Dados = (function () {
     return c.length === 2 ? c[0] * 60 + c[1] : c.length === 3 ? c[0] * 3600 + c[1] * 60 + c[2] : null;
   }
   function base(id) { return id ? buscar(db.exercicios, id) : null; }
+  // Tempo estimado de um treino de musculação (segundos): 1 min de execução por série; depois de cada série (menos a
+  // última do treino) o descanso cadastrado + 15 s; e 1 min para trocar de aparelho entre um exercício e o próximo.
+  var TEMPO_SERIE = 60, TEMPO_EXTRA_DESCANSO = 15, TEMPO_TROCA = 60;
+  function tempoEstimado(treinoId) {
+    var t = treino(treinoId), r = { execucao: 0, descanso: 0, extra: 0, trocas: 0, series: 0, total: 0 };
+    if (!t || t.tipo !== 'musculacao') return r;
+    var exs = t.exercicios.slice().sort(porOrdem).filter(function (e) { return (e.series || []).length; });
+    exs.forEach(function (e, i) {
+      e.series.forEach(function (s, j) {
+        r.series++;
+        r.execucao += TEMPO_SERIE;
+        var ultimaDoTreino = i === exs.length - 1 && j === e.series.length - 1;
+        if (!ultimaDoTreino) { r.descanso += Number(s.descanso) || 0; r.extra += TEMPO_EXTRA_DESCANSO; }
+      });
+      if (i < exs.length - 1) r.trocas += TEMPO_TROCA;
+    });
+    r.total = r.execucao + r.descanso + r.extra + r.trocas;
+    return r;
+  }
   // Séries válidas de um treino por grupamento: [{ grupo, nome, series }] (na ordem dos grupamentos).
   function seriesValidasPorGrupo(treinoId) {
     var t = treino(treinoId), cont = {};
@@ -1168,7 +1187,7 @@ var Dados = (function () {
     cumprimentoNaSemana: cumprimentoNaSemana, habito: habito, habitos: habitos, salvarHabito: salvarHabito, excluirHabito: excluirHabito,
     marcarHabito: marcarHabito, habitoValeNoDia: habitoValeNoDia, progressoHabito: progressoHabito, sequenciaHabito: sequenciaHabito,
     xpDosHabitos: xpDosHabitos, diaDaSemana: diaDaSemana,
-    GRUPOS: GRUPOS, seriesValidasPorGrupo: seriesValidasPorGrupo, idYoutube: idYoutube, tempoDoLink: tempoDoLink, base: base, biblioteca: biblioteca, salvarBase: salvarBase, excluirBase: excluirBase, moverBase: moverBase, treinosComBase: treinosComBase,
+    GRUPOS: GRUPOS, tempoEstimado: tempoEstimado, seriesValidasPorGrupo: seriesValidasPorGrupo, idYoutube: idYoutube, tempoDoLink: tempoDoLink, base: base, biblioteca: biblioteca, salvarBase: salvarBase, excluirBase: excluirBase, moverBase: moverBase, treinosComBase: treinosComBase,
     baseDoExercicio: baseDoExercicio, resultadosDaBase: resultadosDaBase, prDaBase: prDaBase, progressoMetaPR: progressoMetaPR,
     progressoMetaCorrida: progressoMetaCorrida, CAMPOS_MEDIDA: CAMPOS_MEDIDA, campoMedida: campoMedida, ultimaMedida: ultimaMedida, progressoMetaMedida: progressoMetaMedida, metasRecemBatidas: metasRecemBatidas,
     FAIXAS_MES: FAIXAS_MES, faixaDoPct: faixaDoPct, resumoDoMes: resumoDoMes
