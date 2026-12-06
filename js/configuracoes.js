@@ -132,12 +132,12 @@ var Configuracoes = (function () {
       var salvo = Dados.salvarBase({ nome: nome.value, grupo: grupo, equipamento: equipamento, obs: obs.value, video: vid }, id);
       if (aoSalvar) aoSalvar(salvo); else App.atualizar();
     } }];
-    if (b) botoes.unshift({ texto: 'Excluir', classe: 'btn-perigo btn-esquerda', acao: function () {
-      if (usado.length) { setTimeout(function () { UI.aviso('"' + b.nome + '" está em ' + usado.map(function (t) { return t.nome; }).join(', ') + '. Tire do treino antes de excluir.'); }, 0); return; }
-      UI.confirmar('Excluir "' + b.nome + '" da biblioteca?' + (pr ? ' Ele já tem registros: sai das listas, mas o histórico e o PR continuam guardados.' : ''), function () {
-        Dados.excluirBase(b.id); App.atualizar();
-      });
-    } });
+    if (b) botoes.unshift({ texto: 'Excluir', classe: 'btn-perigo btn-esquerda', acao: function () { setTimeout(function () { excluirExercicio(b); }, 0); } });
+
+
+
+
+
     UI.modal(b ? 'Editar exercício' : 'Novo exercício', [
       UI.campo('Nome', nome),
       el('div', { class: 'campo' }, [el('span', { class: 'campo-rotulo', text: 'Grupamento' }), segmentado(Dados.GRUPOS, grupo, function (v) { grupo = v; })]),
@@ -184,6 +184,17 @@ var Configuracoes = (function () {
     return caixa;
   }
 
+  // Excluir da biblioteca. Se estiver em treinos, pergunta se tira de lá também. Com histórico, o PR continua guardado.
+  function excluirExercicio(b) {
+    var usado = Dados.treinosComBase(b.id), pr = Dados.prDaBase(b.id);
+    var msg = 'Excluir "' + b.nome + '"?' + (usado.length ? ' Ele também sai de: ' + usado.map(function (t) { return t.nome; }).join(', ') + '.' : '') + (pr ? ' O histórico e o recorde continuam guardados.' : '');
+    UI.confirmar(msg, function () {
+      Dados.excluirBase(b.id, true);
+      UI.aviso(b.nome + ' excluído');
+      App.atualizar();
+    });
+  }
+
   function painelExercicios() {
     var todos = Dados.biblioteca();
     var lista = todos.filter(function (b) { return grupoAtual === 'todos' || b.grupo === grupoAtual; });
@@ -191,24 +202,41 @@ var Configuracoes = (function () {
       var n = todos.filter(function (b) { return g[0] === 'todos' || b.grupo === g[0]; }).length;
       return el('button', { type: 'button', class: grupoAtual === g[0] ? 'ativo' : '', onclick: function () { grupoAtual = g[0]; App.atualizar(); } }, [g[1], n ? el('span', { class: 'secao-contagem', text: n }) : null]);
     }));
-    function linha(b) {
+    function linha(b, i, doGrupo) {
       var pr = Dados.prDaBase(b.id), usado = Dados.treinosComBase(b.id);
-      return el('button', { type: 'button', class: 'biblioteca-linha', title: 'Editar', onclick: function () { editarExercicio(b.id); } }, [
-        el('span', { class: 'biblioteca-texto' }, [
-          el('span', { class: 'exercicio-nome', text: b.nome }),
-          el('span', { class: 'exercicio-meta', text: [Dados.EQUIPAMENTOS.filter(function (q) { return q[0] === b.equipamento; })[0][1],
-            usado.length ? usado.map(function (t) { return t.nome; }).join(', ') : 'em nenhum treino', b.video ? '▶ vídeo' : null].filter(Boolean).join(' · ') })
+      return el('div', { class: 'biblioteca-linha' }, [
+        el('button', { type: 'button', class: 'biblioteca-corpo', title: 'Editar', onclick: function () { editarExercicio(b.id); } }, [
+          el('span', { class: 'biblioteca-texto' }, [
+            el('span', { class: 'exercicio-nome', text: b.nome }),
+            el('span', { class: 'exercicio-meta', text: [Dados.EQUIPAMENTOS.filter(function (q) { return q[0] === b.equipamento; })[0][1],
+              usado.length ? usado.map(function (t) { return t.nome; }).join(', ') : 'em nenhum treino', b.video ? '▶ vídeo' : null].filter(Boolean).join(' · ') })
+          ]),
+          el('span', { class: 'biblioteca-pr' + (pr ? '' : ' vazio-pr') }, [UI.icone('trofeu'), el('span', { text: pr ? textoPR(pr) : '—' })])
         ]),
-        el('span', { class: 'biblioteca-pr' + (pr ? '' : ' vazio-pr') }, [UI.icone('trofeu'), el('span', { text: pr ? textoPR(pr) : '—' })])
+        el('div', { class: 'biblioteca-acoes' }, [
+          el('button', { type: 'button', class: 'btn-icone', title: 'Subir na ordem', 'aria-label': 'Subir ' + b.nome, disabled: i === 0, onclick: function () { Dados.moverBase(b.id, -1); App.atualizar(); } }, UI.icone('subir')),
+          el('button', { type: 'button', class: 'btn-icone', title: 'Descer na ordem', 'aria-label': 'Descer ' + b.nome, disabled: i === doGrupo.length - 1, onclick: function () { Dados.moverBase(b.id, 1); App.atualizar(); } }, UI.icone('descer')),
+          el('button', { type: 'button', class: 'btn-icone btn-icone-perigo', title: 'Excluir exercício', 'aria-label': 'Excluir ' + b.nome, onclick: function () { excluirExercicio(b); } }, UI.icone('lixo'))
+        ])
       ]);
     }
+
+
+
+
+
+
+
+
+
+
     var corpo;
     if (!lista.length) corpo = el('p', { class: 'modal-desc', text: todos.length ? 'Nenhum exercício neste grupamento.' : 'Cadastre os exercícios uma vez (por grupamento) e escolha-os ao montar os treinos.' });
     else if (grupoAtual === 'todos') corpo = el('div', { class: 'biblioteca-grupos' }, Dados.GRUPOS.map(function (g) {
       var doGrupo = lista.filter(function (b) { return b.grupo === g[0]; });
-      return doGrupo.length ? el('div', { class: 'biblioteca-grupo' }, [el('div', { class: 'habitos-grupo-titulo', text: g[1] }), el('div', { class: 'lista-biblioteca' }, doGrupo.map(linha))]) : null;
+      return doGrupo.length ? el('div', { class: 'biblioteca-grupo' }, [el('div', { class: 'habitos-grupo-titulo', text: g[1] }), el('div', { class: 'lista-biblioteca' }, doGrupo.map(function (b, i) { return linha(b, i, doGrupo); }))]) : null;
     }));
-    else corpo = el('div', { class: 'lista-biblioteca' }, lista.map(linha));
+    else corpo = el('div', { class: 'lista-biblioteca' }, lista.map(function (b, i) { return linha(b, i, lista); }));
     return el('section', { class: 'painel' }, [
       el('div', { class: 'painel-lado-topo' }, [
         el('h2', { class: 'secao-titulo' }, ['Exercícios', todos.length ? el('span', { class: 'secao-contagem', text: todos.length }) : null]),

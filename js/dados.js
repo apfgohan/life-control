@@ -226,6 +226,8 @@ var Dados = (function () {
   }
   // Treino que já foi feito é arquivado (some das listas, o histórico continua); nunca feito, é excluído.
   function excluirTreino(id) {
+    var atual = treinoEmAndamento();
+    if (atual && atual.treinoId === id) return 'em-andamento';
     var feito = db.registros.some(function (r) { return r.treinoId === id; });
     if (feito) treino(id).arquivado = true; else db.treinos = db.treinos.filter(function (t) { return t.id !== id; });
     salvar();
@@ -325,7 +327,20 @@ var Dados = (function () {
   function base(id) { return id ? buscar(db.exercicios, id) : null; }
   function biblioteca(grupo, comArquivados) {
     return db.exercicios.filter(function (b) { return (comArquivados || !b.arquivado) && (!grupo || b.grupo === grupo); })
-      .sort(function (a, b) { return a.nome.localeCompare(b.nome, 'pt-BR'); });
+      .sort(function (a, b) {
+        // Ordem escolhida (setas em Configurações); sem ordem, alfabética.
+        var oa = a.ordem || 1e9, ob = b.ordem || 1e9;
+        return oa !== ob ? oa - ob : a.nome.localeCompare(b.nome, 'pt-BR');
+      });
+  }
+  // Sobe ou desce um exercício dentro do grupamento dele.
+  function moverBase(id, delta) {
+    var b = base(id);
+    if (!b) return;
+    var lista = biblioteca(b.grupo);
+    lista.forEach(function (x, k) { x.ordem = k + 1; });
+    mover(lista, b, delta);
+    salvar();
   }
   function novaBase(nome, grupo, equipamento) {
     var b = { id: novoId(), nome: texto(nome) || 'Exercício', grupo: GRUPOS.some(function (g) { return g[0] === grupo; }) ? grupo : adivinharGrupo(nome),
@@ -356,9 +371,10 @@ var Dados = (function () {
   }
   // Treinos (não arquivados) que usam o exercício.
   function treinosComBase(id) { return treinos().filter(function (t) { return t.exercicios.some(function (e) { return e.baseId === id; }); }); }
-  // Com histórico: arquiva (o PR continua). Sem: exclui. Exercício em uso num treino não pode sair.
-  function excluirBase(id) {
-    if (treinosComBase(id).length) return 'em-uso';
+  // Com histórico: arquiva (o PR continua). Sem: exclui. tirarDosTreinos: também sai dos treinos que o usam.
+  function excluirBase(id, tirarDosTreinos) {
+    if (treinosComBase(id).length && !tirarDosTreinos) return 'em-uso';
+    if (tirarDosTreinos) treinosComBase(id).forEach(function (t) { t.exercicios = t.exercicios.filter(function (e) { return e.baseId !== id; }); });
     var feito = db.registros.some(function (r) { return r.exercicios.some(function (x) { return x.baseId === id; }); })
       || db.treinos.some(function (t) { return t.exercicios.some(function (e) { return e.baseId === id; }); }); // treinos arquivados
     if (feito) base(id).arquivado = true; else db.exercicios = db.exercicios.filter(function (b) { return b.id !== id; });
@@ -1140,7 +1156,7 @@ var Dados = (function () {
     cumprimentoNaSemana: cumprimentoNaSemana, habito: habito, habitos: habitos, salvarHabito: salvarHabito, excluirHabito: excluirHabito,
     marcarHabito: marcarHabito, habitoValeNoDia: habitoValeNoDia, progressoHabito: progressoHabito, sequenciaHabito: sequenciaHabito,
     xpDosHabitos: xpDosHabitos, diaDaSemana: diaDaSemana,
-    GRUPOS: GRUPOS, idYoutube: idYoutube, tempoDoLink: tempoDoLink, base: base, biblioteca: biblioteca, salvarBase: salvarBase, excluirBase: excluirBase, treinosComBase: treinosComBase,
+    GRUPOS: GRUPOS, idYoutube: idYoutube, tempoDoLink: tempoDoLink, base: base, biblioteca: biblioteca, salvarBase: salvarBase, excluirBase: excluirBase, moverBase: moverBase, treinosComBase: treinosComBase,
     baseDoExercicio: baseDoExercicio, resultadosDaBase: resultadosDaBase, prDaBase: prDaBase, progressoMetaPR: progressoMetaPR,
     progressoMetaCorrida: progressoMetaCorrida, CAMPOS_MEDIDA: CAMPOS_MEDIDA, campoMedida: campoMedida, ultimaMedida: ultimaMedida, progressoMetaMedida: progressoMetaMedida, metasRecemBatidas: metasRecemBatidas,
     FAIXAS_MES: FAIXAS_MES, faixaDoPct: faixaDoPct, resumoDoMes: resumoDoMes

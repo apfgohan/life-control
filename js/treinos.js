@@ -151,20 +151,35 @@ var Treinos = (function () {
       var novo = Dados.salvarTreino({ nome: nome.value, tipo: tipo.value }, id);
       if (!t && novo.tipo === 'musculacao') location.hash = '#/treinos/' + novo.id; else App.atualizar();
     } }];
-    if (t) botoes.unshift({ texto: 'Excluir', classe: 'btn-perigo btn-esquerda', acao: function () {
-      UI.confirmar('Excluir o "' + t.nome + '"? Se ele já foi feito, só sai das listas e o histórico continua.', function () {
-        UI.aviso(Dados.excluirTreino(t.id) === 'arquivado' ? 'Treino arquivado (o histórico foi mantido)' : 'Treino excluído');
-        location.hash = '#/treinos';
-        App.atualizar();
-      });
-    } });
+    if (t) botoes.unshift({ texto: 'Excluir', classe: 'btn-perigo btn-esquerda', acao: function () { setTimeout(function () { excluirTreino(t); }, 0); } });
     UI.modal(t ? 'Editar treino' : 'Novo treino', [
       UI.campo('Nome', nome),
       UI.campo('Tipo', tipo, t ? null : 'Musculação tem exercícios e séries; corrida registra distância, tempo e ritmo; TCAT só marca que houve treino no dia.')
     ], botoes, { icone: 'halter' });
   }
 
-  function cartaoTreino(t) {
+  // Excluir um treino: some das listas; se já foi feito, o histórico e os recordes continuam guardados.
+  function excluirTreino(t) {
+    var feito = Dados.historico(t.id).length;
+    UI.confirmar('Excluir o "' + t.nome + '"?' + (feito ? ' Ele sai das listas, mas os ' + feito + (feito === 1 ? ' registro feito continua' : ' registros feitos continuam') + ' no histórico.' : ''), function () {
+      var r = Dados.excluirTreino(t.id);
+      if (r === 'em-andamento') { UI.aviso('Esse treino está em andamento. Finalize ou cancele antes de excluir.'); return; }
+      UI.aviso('Treino excluído');
+      location.hash = '#/treinos';
+      App.atualizar();
+    });
+  }
+  // Excluir um exercício de um treino (o exercício continua na biblioteca, em Configurações).
+  function excluirExercicioDoTreino(t, e) {
+    UI.confirmar('Tirar "' + e.nome + '" do ' + t.nome + '? O histórico e o recorde dele continuam, e ele segue cadastrado em Configurações → Exercícios.', function () {
+      Dados.excluirExercicio(t.id, e.id);
+      UI.aviso(e.nome + ' saiu do treino');
+      App.atualizar();
+    }, 'Tirar do treino');
+  }
+
+  function cartaoTreino(t, i, lista) {
+    var primeiro = i === 0, ultimoDaLista = !lista || i === lista.length - 1;
     var ultimo = Dados.historico(t.id)[0], atual = Dados.treinoEmAndamento(), emCurso = atual && atual.treinoId === t.id;
     return el('div', { class: 'treino-cartao' + (emCurso ? ' em-curso' : '') }, [
       el('button', { type: 'button', class: 'treino-cartao-corpo', title: t.tipo === 'musculacao' ? 'Editar exercícios' : 'Editar', onclick: function () {
@@ -175,8 +190,9 @@ var Treinos = (function () {
           + ' · ' + (ultimo ? 'último em ' + UI.fmtDiaMes(ultimo.data) + (t.tipo === 'tcat' ? '' : t.tipo === 'corrida' && ultimo.corrida && ultimo.corrida.km ? ' (' + km(ultimo.corrida.km) + ')' : ' (' + duracaoCurta(Dados.duracaoSeg(ultimo)) + ')') : 'ainda não feito') })
       ]),
       el('div', { class: 'treino-cartao-acoes' }, [
-        el('button', { type: 'button', class: 'btn-icone', title: 'Subir', onclick: function () { Dados.moverTreino(t.id, -1); App.atualizar(); } }, UI.icone('subir')),
-        el('button', { type: 'button', class: 'btn-icone', title: 'Descer', onclick: function () { Dados.moverTreino(t.id, 1); App.atualizar(); } }, UI.icone('descer')),
+        el('button', { type: 'button', class: 'btn-icone', title: 'Subir na ordem', 'aria-label': 'Subir ' + t.nome, disabled: primeiro, onclick: function () { Dados.moverTreino(t.id, -1); App.atualizar(); } }, UI.icone('subir')),
+        el('button', { type: 'button', class: 'btn-icone', title: 'Descer na ordem', 'aria-label': 'Descer ' + t.nome, disabled: ultimoDaLista, onclick: function () { Dados.moverTreino(t.id, 1); App.atualizar(); } }, UI.icone('descer')),
+        el('button', { type: 'button', class: 'btn-icone btn-icone-perigo', title: 'Excluir treino', 'aria-label': 'Excluir ' + t.nome, onclick: function () { excluirTreino(t); } }, UI.icone('lixo')),
         t.tipo === 'corrida' && !emCurso ? UI.botao('Registrar', function () { registrarFeito(t); }, 'btn-secundario btn-mini') : null,
         t.tipo === 'tcat' ? UI.botao('Registrar', function () { registrarFeito(t); }, 'btn-primario btn-mini', 'check')
           : UI.botao(emCurso ? 'Continuar' : 'Iniciar', function () { iniciar(t.id); }, 'btn-primario btn-mini', 'play')
@@ -423,8 +439,9 @@ var Treinos = (function () {
               areaVideo.hidden = !areaVideo.hidden;
               if (!areaVideo.hidden && !areaVideo.firstChild) areaVideo.appendChild(Configuracoes.videoExecucao(b.video));
             } }, UI.icone('play')) : null,
-            el('button', { type: 'button', class: 'btn-icone', title: 'Subir', onclick: function () { Dados.moverExercicio(t.id, e.id, -1); App.atualizar(); } }, UI.icone('subir')),
-            el('button', { type: 'button', class: 'btn-icone', title: 'Descer', onclick: function () { Dados.moverExercicio(t.id, e.id, 1); App.atualizar(); } }, UI.icone('descer'))
+            el('button', { type: 'button', class: 'btn-icone', title: 'Subir na ordem', 'aria-label': 'Subir ' + e.nome, disabled: i === 0, onclick: function () { Dados.moverExercicio(t.id, e.id, -1); App.atualizar(); } }, UI.icone('subir')),
+            el('button', { type: 'button', class: 'btn-icone', title: 'Descer na ordem', 'aria-label': 'Descer ' + e.nome, disabled: i === exs.length - 1, onclick: function () { Dados.moverExercicio(t.id, e.id, 1); App.atualizar(); } }, UI.icone('descer')),
+            el('button', { type: 'button', class: 'btn-icone btn-icone-perigo', title: 'Tirar do treino', 'aria-label': 'Tirar ' + e.nome + ' do treino', onclick: function () { excluirExercicioDoTreino(t, e); } }, UI.icone('lixo'))
           ])
         ]);
         return el('div', { class: 'exercicio-bloco' }, [cartao, areaVideo]);
