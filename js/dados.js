@@ -719,14 +719,16 @@ var Dados = (function () {
   function excluirMedida(id) { db.medidas = db.medidas.filter(function (m) { return m.id !== id; }); sincronizarMetasPR(); salvar(); }
   // Domingo do registro semanal: hoje, se for domingo; senão, o último domingo.
   function domingoDaSemana(iso) { var d = diaDaSemana(iso); return d === 6 ? iso : UI.somarDias(iso, -(d + 1)); }
-  // O registro do domingo mais recente está pendente? (Só depois que há plano alimentar ou algum registro.)
+  // Registro do corpo (peso, medidas e fotos) a cada 2 semanas: o próximo vence 14 dias depois do último.
+  var INTERVALO_MEDIDA = 14;
+  function proximaMedida(hoje) {
+    var ult = medidas()[0];
+    return ult ? UI.somarDias(ult.data, INTERVALO_MEDIDA) : (hoje || UI.hoje());
+  }
+  // Está na hora do registro? Devolve a data para registrar (hoje) ou null. Sem nenhum registro: o ponto de partida.
   function medidaPendente(hoje) {
     hoje = hoje || UI.hoje();
-    var dom = domingoDaSemana(hoje);
-    if (medidaDoDia(dom)) return null;
-    // Vale também registrar na segunda de manhã o domingo que passou; depois disso, espera o próximo domingo.
-    if (dom !== hoje && UI.diasEntre(dom, hoje) > 1) return null;
-    return dom;
+    return proximaMedida(hoje) <= hoje ? hoje : null;
   }
 
   // ---------- Lembretes ----------
@@ -1178,7 +1180,7 @@ var Dados = (function () {
     resumoDieta: resumoDieta, xpDaDieta: xpDaDieta, semanaDieta: semanaDieta, inicioDaDieta: inicioDaDieta, definirInicioDaDieta: definirInicioDaDieta,
     proximaSegunda: proximaSegunda,
     medida: medida, medidas: medidas, medidaDoDia: medidaDoDia, salvarMedida: salvarMedida, excluirMedida: excluirMedida,
-    domingoDaSemana: domingoDaSemana, medidaPendente: medidaPendente,
+    domingoDaSemana: domingoDaSemana, medidaPendente: medidaPendente, proximaMedida: proximaMedida, INTERVALO_MEDIDA: INTERVALO_MEDIDA,
     lembrete: lembrete, salvarLembrete: salvarLembrete, concluirLembrete: concluirLembrete, excluirLembrete: excluirLembrete,
     dataLimite: dataLimite, situacaoLembrete: situacaoLembrete, lembretesAtivos: lembretesAtivos, ordemLembrete: ordemLembrete,
     AREAS: AREAS, metas: metas, metaDeTreino: metaDeTreino, DIFICULDADES: DIFICULDADES, meta: meta, salvarMeta: salvarMeta, concluirMeta: concluirMeta, excluirMeta: excluirMeta, xpDaMeta: xpDaMeta,

@@ -109,7 +109,7 @@ var Dieta = (function () {
       return UI.campo(x[1] + ' (' + x[2] + ')', inp);
     });
     var dataInp = el('input', { type: 'date', value: data, max: UI.hoje() });
-    var obs = el('textarea', { rows: 2, value: m ? m.obs || '' : '', placeholder: 'Como foi a semana? (opcional)' });
+    var obs = el('textarea', { rows: 2, value: m ? m.obs || '' : '', placeholder: 'Como foram essas semanas? (opcional)' });
     var novas = {}, removidas = {};
     var fotos = el('div', { class: 'fotos-envio' }, ANGULOS.map(function (a) {
       var atual = m && m.fotos ? m.fotos[a[0]] : null;
@@ -146,7 +146,7 @@ var Dieta = (function () {
             batidas.map(function (x) { return el('p', { class: 'parabens-meta', text: x.titulo + ' · +' + UI.fmtNum(Dados.xpDaMeta(x)) + ' XP' }); })
           ]), [{ texto: 'Continuar', classe: 'btn-primario' }]);
         }, 0);
-        UI.aviso('Registro semanal salvo' + (m ? '' : ' · +' + Dados.XP_DIETA.medidas + ' XP') + (faltaFoto ? ' · faltam ' + faltaFoto + (faltaFoto > 1 ? ' fotos' : ' foto') : ''));
+        UI.aviso('Registro salvo' + (m ? '' : ' · +' + Dados.XP_DIETA.medidas + ' XP') + (faltaFoto ? ' · faltam ' + faltaFoto + (faltaFoto > 1 ? ' fotos' : ' foto') : ''));
         App.atualizar();
       });
     } }];
@@ -156,8 +156,8 @@ var Dieta = (function () {
         Dados.excluirMedida(m.id); App.atualizar();
       });
     } });
-    UI.modal(m ? 'Registro semanal' : 'Registro semanal de domingo', [
-      el('p', { class: 'modal-desc', text: 'Peso em jejum, medidas em cm e as fotos de frente, lateral e costas. Tente sempre o mesmo horário e a mesma luz para comparar.' }),
+    UI.modal(m ? 'Registro do corpo' : 'Novo registro do corpo', [
+      el('p', { class: 'modal-desc', text: 'A cada 2 semanas: peso em jejum, medidas em cm e as fotos de frente, lateral e costas. Tente sempre o mesmo horário e a mesma luz para comparar.' }),
       UI.campo('Data', dataInp),
       el('div', { class: 'grade-medidas' }, linhas),
       el('div', { class: 'campo' }, [el('span', { class: 'campo-rotulo', text: 'Fotos' }), fotos, el('span', { class: 'campo-ajuda', text: 'No celular, toque para tirar a foto na hora.' })]),
@@ -165,7 +165,7 @@ var Dieta = (function () {
     ], botoes, { icone: 'balanca', subtitulo: UI.fmtData(data) + (anterior ? ' · anterior em ' + UI.fmtData(anterior.data) : ' · ponto de partida') });
   }
 
-  // Cartão na Página Inicial quando o registro do domingo está pendente.
+  // Cartão na Página Inicial quando chegou a hora do registro (a cada 2 semanas).
   function painelPendente() {
     var dom = Dados.medidaPendente();
     if (!dom) return null;
@@ -173,7 +173,7 @@ var Dieta = (function () {
     return el('section', { class: 'painel painel-semanal' }, [
       el('div', { class: 'painel-semanal-icone' }, UI.icone('balanca')),
       el('div', { class: 'painel-semanal-texto' }, [
-        el('strong', { text: primeiro ? 'Registre seu ponto de partida' : dom === UI.hoje() ? 'Hoje é dia do registro semanal' : 'Registro de domingo pendente' }),
+        el('strong', { text: primeiro ? 'Registre seu ponto de partida' : 'Hora do registro do corpo (a cada 2 semanas)' }),
         el('span', { text: 'Peso em jejum, braço, coxa e panturrilha, e fotos de frente, lateral e costas · +' + Dados.XP_DIETA.medidas + ' XP' })
       ]),
       UI.botao('Registrar', function () { abrirMedidas(dom); }, 'btn-primario')
@@ -325,14 +325,45 @@ var Dieta = (function () {
     ]);
   }
 
-  function renderEvolucao(raiz) {
-    var lista = Dados.medidas(), pend = Dados.medidaPendente();
-    raiz.appendChild(el('div', { class: 'pagina-acoes acoes-plano' }, [
-      UI.botao(pend ? 'Fazer o registro de ' + UI.fmtDiaMes(pend) : 'Novo registro', function () { abrirMedidas(pend || Dados.domingoDaSemana(UI.hoje())); }, 'btn-primario', 'mais')
+  // Tabela dos registros (com editar). Usada em Configurações.
+  function tabelaRegistros(lista) {
+    return el('div', { class: 'tabela-rolagem' }, el('table', { class: 'tabela-evolucao' }, [
+      el('thead', null, el('tr', null, [el('th', { text: 'Data' })].concat(MEDIDAS.map(function (x) { return el('th', { text: x[1].replace(' em jejum', '') + ' (' + x[2] + ')' }); })).concat([el('th', { text: 'Fotos' }), el('th')]))),
+      el('tbody', null, lista.map(function (m, i) {
+        var ant = lista[i + 1];
+        return el('tr', null, [el('td', { text: UI.fmtData(m.data) })].concat(MEDIDAS.map(function (x) {
+          var d = ant ? diferenca(m[x[0]], ant[x[0]]) : null;
+          return el('td', null, [el('span', { text: fmtNum(m[x[0]]) }), d != null ? el('small', { class: 'dif', text: textoDif(d, '') }) : null]);
+        })).concat([
+          el('td', { text: ANGULOS.filter(function (a) { return m.fotos[a[0]]; }).length + '/3' }),
+          el('td', null, el('button', { type: 'button', class: 'btn-icone', title: 'Editar', 'aria-label': 'Editar o registro de ' + UI.fmtData(m.data), onclick: function () { abrirMedidas(m.data, m.id); } }, UI.icone('lapis')))
+        ]));
+      }))
     ]));
+  }
+  // Painel de Configurações: registro do corpo a cada 2 semanas (peso, medidas e fotos), com a lista dos registros.
+  function painelRegistro() {
+    var lista = Dados.medidas(), pend = Dados.medidaPendente(), prox = Dados.proximaMedida();
+    var situacao = !lista.length ? 'Faça o primeiro registro: ele é o seu ponto de partida.'
+      : pend ? 'Está na hora do registro (o último foi em ' + UI.fmtData(lista[0].data) + ').'
+      : 'Último em ' + UI.fmtData(lista[0].data) + ' · próximo a partir de ' + UI.fmtData(prox) + ' (faltam ' + UI.diasEntre(UI.hoje(), prox) + ' dias).';
+    return el('section', { class: 'painel' }, [
+      el('div', { class: 'painel-lado-topo' }, [
+        el('h2', { class: 'secao-titulo' }, ['Registro do corpo', lista.length ? el('span', { class: 'secao-contagem', text: lista.length }) : null]),
+        UI.botao('Novo registro', function () { abrirMedidas(UI.hoje()); }, pend ? 'btn-primario btn-mini' : 'btn-secundario btn-mini', 'mais')
+      ]),
+      el('p', { class: 'modal-desc cfg-ajuda', text: 'A cada 2 semanas: peso em jejum, braço, coxa, panturrilha e fotos de frente, lateral e costas (+' + Dados.XP_DIETA.medidas + ' XP). ' + situacao }),
+      lista.length ? tabelaRegistros(lista) : null
+    ]);
+  }
+
+  // Dashboard: cartões com o atual e a diferença desde o início, e a comparação de fotos.
+  function renderEvolucao(raiz) {
+    var lista = Dados.medidas();
     if (!lista.length) { raiz.appendChild(el('div', { class: 'vazio' }, [
-      el('p', { class: 'vazio-destaque', text: 'Nenhum registro ainda' }),
-      el('p', { text: 'Todo domingo: peso em jejum, medidas de braço, coxa e panturrilha, e fotos de frente, lateral e costas. O primeiro registro é o ponto de partida.' })
+      el('p', { class: 'vazio-destaque', text: 'Nenhum registro do corpo ainda' }),
+      el('p', { text: 'A cada 2 semanas: peso em jejum, medidas de braço, coxa e panturrilha, e fotos de frente, lateral e costas. Registre em Configurações.' }),
+      el('div', { class: 'vazio-acoes' }, el('a', { class: 'btn btn-primario', href: '#/configuracoes', text: 'Ir para o registro' }))
     ])); return; }
     var inicial = lista[lista.length - 1], atual = lista[0];
     raiz.appendChild(el('div', { class: 'cartoes-evolucao' }, MEDIDAS.map(function (x) {
@@ -343,22 +374,6 @@ var Dieta = (function () {
         el('span', { class: 'cartao-detalhe', text: lista.length > 1 && d != null ? textoDif(d, x[2]) + ' desde ' + UI.fmtDiaMes(inicial.data) : 'ponto de partida' })
       ]);
     })));
-    raiz.appendChild(el('section', { class: 'painel' }, [
-      el('h2', { class: 'secao-titulo', text: 'Semana a semana' }),
-      el('div', { class: 'tabela-rolagem' }, el('table', { class: 'tabela-evolucao' }, [
-        el('thead', null, el('tr', null, [el('th', { text: 'Data' })].concat(MEDIDAS.map(function (x) { return el('th', { text: x[1].replace(' em jejum', '') + ' (' + x[2] + ')' }); })).concat([el('th', { text: 'Fotos' }), el('th')]))),
-        el('tbody', null, lista.map(function (m, i) {
-          var ant = lista[i + 1];
-          return el('tr', null, [el('td', { text: UI.fmtData(m.data) })].concat(MEDIDAS.map(function (x) {
-            var d = ant ? diferenca(m[x[0]], ant[x[0]]) : null;
-            return el('td', null, [el('span', { text: fmtNum(m[x[0]]) }), d != null ? el('small', { class: 'dif', text: textoDif(d, '') }) : null]);
-          })).concat([
-            el('td', { text: ANGULOS.filter(function (a) { return m.fotos[a[0]]; }).length + '/3' }),
-            el('td', null, el('button', { type: 'button', class: 'btn-icone', title: 'Editar', onclick: function () { abrirMedidas(m.data, m.id); } }, UI.icone('lapis')))
-          ]));
-        }))
-      ]))
-    ]));
     raiz.appendChild(comparadorFotos(lista));
   }
 
@@ -399,5 +414,5 @@ var Dieta = (function () {
     else renderRegistro(raiz);
   }
 
-  return { render: render, renderEvolucao: renderEvolucao, painelDia: painelDia, painelPendente: painelPendente, abrirMedidas: abrirMedidas, MEDIDAS: MEDIDAS };
+  return { render: render, renderEvolucao: renderEvolucao, painelRegistro: painelRegistro, painelDia: painelDia, painelPendente: painelPendente, abrirMedidas: abrirMedidas, MEDIDAS: MEDIDAS };
 })();

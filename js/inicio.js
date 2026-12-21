@@ -145,8 +145,8 @@ var Inicio = (function () {
   function cartaoPeso() {
     var l = Dados.medidas().filter(function (m) { return m.peso != null; }).reverse(); // mais antiga primeiro
     var ult = l[l.length - 1], pri = l[0], pend = Dados.medidaPendente();
-    var detalhe = el('a', { class: 'link', href: '#/evolucao', text: pend ? 'registrar' : 'evolução' });
-    if (!ult) return cartao('Peso', detalhe, el('div', null, [el('p', { class: 'cartao-mut', text: 'Registre no domingo: peso em jejum, medidas e fotos.' })]));
+    var detalhe = el('a', { class: 'link', href: pend ? '#/configuracoes' : '#/dashboard', text: pend ? 'registrar' : 'dashboard' });
+    if (!ult) return cartao('Peso', detalhe, el('div', null, [el('p', { class: 'cartao-mut', text: 'A cada 2 semanas: peso em jejum, medidas e fotos. Registre em Configurações.' })]));
     var ultimos = l.slice(-8), min = Math.min.apply(null, ultimos.map(function (m) { return m.peso; })), max = Math.max.apply(null, ultimos.map(function (m) { return m.peso; }));
     var d = ult.peso - pri.peso;
     return cartao('Peso', detalhe, el('div', null, [

@@ -250,9 +250,10 @@ var Configuracoes = (function () {
   function render(raiz) {
     raiz.appendChild(el('div', { class: 'pagina-topo' }, el('div', null, [
       el('h1', { class: 'pagina-titulo', text: 'Configurações' }),
-      el('div', { class: 'pagina-subtitulo', text: 'Perfil, exercícios e padrões dos treinos.' })
+      el('div', { class: 'pagina-subtitulo', text: 'Perfil, registro do corpo, exercícios e padrões dos treinos.' })
     ])));
     raiz.appendChild(painelPerfil());
+    raiz.appendChild(Dieta.painelRegistro());
     raiz.appendChild(painelExercicios());
     raiz.appendChild(painelSeries());
   }

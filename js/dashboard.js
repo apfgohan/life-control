@@ -171,8 +171,8 @@ var Dashboard = (function () {
     var segs = semanas(SEMANAS);
     var medidas = Dados.medidas().slice().reverse(); // da mais antiga para a mais recente
     raiz.appendChild(el('div', { class: 'pagina-topo' }, el('div', null, [
-      el('h1', { class: 'pagina-titulo', text: 'Evolução corporal' }),
-      el('div', { class: 'pagina-subtitulo', text: 'Todo domingo: peso em jejum, braço, coxa, panturrilha e fotos de frente, lateral e costas.' })
+      el('h1', { class: 'pagina-titulo', text: 'Dashboard' }),
+      el('div', { class: 'pagina-subtitulo', text: 'Evolução das medidas, das fotos e de cada exercício.' })
     ])));
     var pend = Dieta.painelPendente();
     if (pend) raiz.appendChild(pend);

@@ -4,7 +4,8 @@ var App = (function () {
     inicio: Inicio.render,
     treinos: Treinos.render,
     treino: Treinos.renderExecucao,
-    evolucao: Dashboard.render,
+    dashboard: Dashboard.render,
+    evolucao: Dashboard.render, // endereço antigo
     metas: Metas.render,
     backup: Backup.render,
     configuracoes: Configuracoes.render
@@ -19,7 +20,7 @@ var App = (function () {
     var rolagem = chave === ultimaRota ? window.scrollY : 0;
     ultimaRota = chave;
 
-    var menu = nome === 'treino' ? 'inicio' : nome; // o treino em andamento é aberto pela Página Inicial
+    var menu = nome === 'treino' ? 'inicio' : nome === 'evolucao' ? 'dashboard' : nome; // o treino em andamento é aberto pela Página Inicial
     document.querySelectorAll('#menu a').forEach(function (a) {
       a.classList.toggle('ativo', a.getAttribute('data-rota') === menu);
     });

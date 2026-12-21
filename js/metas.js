@@ -102,7 +102,7 @@ var Metas = (function () {
       botoesSentido.forEach(function (b, i) { b.classList.toggle('ativo', (i === 0 ? 'subir' : 'descer') === sentido); });
       rotuloAlvoMedida.textContent = 'Alvo (' + c[2] + ')';
       infoMedida.textContent = (u ? 'Último registro: ' + textoValor(u.valor, c) + ' em ' + UI.fmtData(u.data) + '. ' : 'Ainda sem registro dessa medida. ')
-        + 'Vale o registro semanal a partir de hoje' + (v > 0 ? ': ' + (sentido === 'descer' ? textoValor(v, c) + ' ou menos' : textoValor(v, c) + ' ou mais') : '') + '.';
+        + 'Vale o registro do corpo (a cada 2 semanas) a partir de hoje' + (v > 0 ? ': ' + (sentido === 'descer' ? textoValor(v, c) + ' ou menos' : textoValor(v, c) + ' ou mais') : '') + '.';
       if (med) titulo.placeholder = (tituloMedida() || 'Ex.: Peso: chegar a 70 kg') + (tituloMedida() ? ' (ou escreva o seu)' : '');
       if (med) return;
       var b = Dados.base(selEx.value), corpo = b && b.equipamento === 'corpo';
@@ -187,7 +187,7 @@ var Metas = (function () {
       : m.prazo ? (atrasada ? 'Prazo vencido em ' : 'Até ') + UI.fmtData(m.prazo) : 'Sem prazo';
     var p = ehPR ? Dados.progressoMetaPR(m) : null;
     var marca = ehPR || ehMedida || ehCorrida
-      ? el('span', { class: 'btn-check auto' + (m.concluida ? ' marcado' : ''), title: m.concluida ? 'Batida' : ehMedida ? 'Batida sozinha no registro semanal' : 'Batida sozinha ao registrar o treino' }, UI.icone('check'))
+      ? el('span', { class: 'btn-check auto' + (m.concluida ? ' marcado' : ''), title: m.concluida ? 'Batida' : ehMedida ? 'Batida sozinha no registro do corpo' : 'Batida sozinha ao registrar o treino' }, UI.icone('check'))
       : el('button', { type: 'button', class: 'btn-check' + (m.concluida ? ' marcado' : ''), title: m.concluida ? 'Reabrir' : 'Concluir meta', onclick: function () { alternar(m); } }, UI.icone('check'));
     return el('div', { class: 'meta dif-' + m.dificuldade + (m.concluida ? ' concluida' : '') }, [
       marca,
