@@ -979,3 +979,35 @@ h1, h2, p { margin: 0; }
 .treino-cartao-nome { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .titulo-com-selo { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .titulo-com-selo .selo-tempo { font-size: 13px; padding: 3px 11px; }
+/* ---------- Gráficos interativos (Dashboard) ---------- */
+.grade-graficos-interativos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; }
+.painel-grafico { margin-bottom: 0; }
+.grafico-controles { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.grafico-controles select { width: auto; max-width: 100%; }
+.grafico-controles .segmentado button { padding: 5px 10px; font-size: 12px; }
+.grafico-resumo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-bottom: 6px; font-size: 13px; color: var(--texto-2); }
+.grafico-resumo strong { color: var(--texto); font-size: 15px; }
+.grafico-resumo .positivo { color: var(--verde-texto); font-weight: 700; }
+.grafico-resumo .negativo { color: var(--vermelho); font-weight: 700; }
+.grafico-legenda { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: 12px; }
+.leg-recorde { width: 9px; height: 9px; background: var(--azul); transform: rotate(45deg); display: inline-block; }
+.leg-meta { width: 18px; border-top: 2px dashed var(--texto-2); display: inline-block; }
+.grafico-interativo { position: relative; }
+.gi-svg { width: 100%; height: auto; display: block; outline: none; touch-action: pan-y; }
+.gi-svg:focus-visible { box-shadow: 0 0 0 2px var(--azul-borda); border-radius: 8px; }
+.gi-svg .grade { stroke: var(--borda); stroke-width: 1; }
+.gi-svg .eixo { stroke: var(--borda-forte); stroke-width: 1; }
+.gi-svg .rotulo-x, .gi-svg .rotulo-y { fill: var(--texto-2); font-size: 12px; }
+.gi-linha { fill: none; stroke: var(--azul); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.gi-area { fill: var(--azul); opacity: .08; }
+.gi-ponto { fill: var(--azul); stroke: var(--superficie); stroke-width: 2; }
+.gi-meta { stroke: var(--texto-2); stroke-width: 1.5; stroke-dasharray: 6 4; }
+.gi-mira { stroke: var(--borda-forte); stroke-width: 1; }
+.gi-marca { fill: var(--superficie); stroke: var(--azul); stroke-width: 3; }
+.gi-svg .alvo { fill: transparent; }
+.gi-dica { position: absolute; transform: translate(12px, -50%); padding: 7px 10px; border-radius: 10px; background: var(--superficie); border: 1px solid var(--borda); box-shadow: 0 6px 18px rgba(16, 24, 40, .12); font-size: 12px; display: flex; flex-direction: column; gap: 1px; pointer-events: none; white-space: nowrap; z-index: 2; }
+.gi-dica.a-esquerda { transform: translate(calc(-100% - 12px), -50%); }
+.gi-dica strong { font-size: 14px; }
+.gi-dica-data, .gi-dica-extra { color: var(--texto-2); }
+@media (max-width: 1000px) { .grade-graficos-interativos { grid-template-columns: 1fr; } }.grafico-controles select { padding: 7px 10px; border: 1px solid var(--borda); border-radius: 10px; background: var(--superficie-2); color: var(--texto); font: inherit; font-size: 13px; font-weight: 700; }
+.gi-svg .rotulo-x, .gi-svg .rotulo-y { font-size: 12.5px; }
