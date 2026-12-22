@@ -1001,9 +1001,9 @@ h1, h2, p { margin: 0; }
 .gi-svg .grade { stroke: var(--borda); stroke-width: 1; }
 .gi-svg .eixo { stroke: var(--borda-forte); stroke-width: 1; }
 .gi-svg .rotulo-x, .gi-svg .rotulo-y { fill: var(--texto-2); font-size: 12px; }
-.gi-linha { fill: none; stroke: var(--azul); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
-.gi-area { fill: var(--azul); opacity: .08; }
-.gi-ponto { fill: var(--azul); stroke: var(--superficie); stroke-width: 2; }
+.gi-linha { fill: none; stroke: var(--serie-1); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.gi-area { fill: var(--serie-1); opacity: .08; }
+.gi-ponto { fill: var(--serie-1); stroke: var(--superficie); stroke-width: 2; }
 .gi-meta { stroke: var(--texto-2); stroke-width: 1.5; stroke-dasharray: 6 4; }
 .gi-mira { stroke: var(--borda-forte); stroke-width: 1; }
 .gi-marca { fill: var(--superficie); stroke: var(--azul); stroke-width: 3; }
@@ -1072,3 +1072,7 @@ h1, h2, p { margin: 0; }
 .cartao-treinos { margin-bottom: 14px; }
 @media (max-width: 1000px) { .grade-faixa { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .grade-11 { grid-template-columns: 1fr; } .cartao-indicadores { grid-template-columns: 1fr 1fr; row-gap: 14px; } .indicador:nth-child(3) { border-left: 0; } .indicador-valor { font-size: 26px; } }
+.gi-barra { fill: #9fc3f0; }
+.gi-barra.ativa { fill: var(--serie-1); }
+.leg-barra { width: 10px; height: 10px; border-radius: 2px; background: #9fc3f0; display: inline-block; margin-right: 2px; }
+.gi-linha, .gi-ponto { stroke-width: 2; }
