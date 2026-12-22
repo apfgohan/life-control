@@ -48,6 +48,9 @@
   --teal-borda: #a6e2da;
   --barra-grafico: #c9d3e6;
   --linha-acerto: #23272f;
+  --serie-1: #257de0;              /* séries dos gráficos (ordem fixa, já validada para daltonismo) */
+  --serie-2: #f47230;
+  --serie-3: #00b894;
   --raio: 14px;
   --sombra: 0 1px 2px rgba(16, 24, 40, .04), 0 6px 18px rgba(31, 59, 137, .06);
 }
@@ -1011,3 +1014,12 @@ h1, h2, p { margin: 0; }
 .gi-dica-data, .gi-dica-extra { color: var(--texto-2); }
 @media (max-width: 1000px) { .grade-graficos-interativos { grid-template-columns: 1fr; } }.grafico-controles select { padding: 7px 10px; border: 1px solid var(--borda); border-radius: 10px; background: var(--superficie-2); color: var(--texto); font: inherit; font-size: 13px; font-weight: 700; }
 .gi-svg .rotulo-x, .gi-svg .rotulo-y { font-size: 12.5px; }
+.grafico-legenda-series { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-bottom: 6px; font-size: 13px; color: var(--texto-2); }
+.serie-leg { display: inline-flex; align-items: center; gap: 4px; }
+.serie-leg strong { color: var(--texto); }
+.serie-leg .positivo { color: var(--verde-texto); font-weight: 700; }
+.serie-leg .negativo { color: var(--vermelho); font-weight: 700; }
+.serie-leg-traco { width: 22px; height: 8px; margin-right: 2px; }
+.gi-dica-linha { display: flex; align-items: center; gap: 4px; }
+.gi-dica-cor { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.gi-dica-linha strong { font-size: 13px; }
