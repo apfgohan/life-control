@@ -335,7 +335,7 @@ var Dashboard = (function () {
     return caixa;
   }
 
-  function painelExercicio() {
+  function painelExercicio(embutido) {
     var finalizados = {};
     Dados.historico().forEach(function (r) { finalizados[r.id] = 1; });
     var comDados = [];
@@ -345,8 +345,8 @@ var Dashboard = (function () {
         if (res.length) comDados.push({ b: b, grupo: gr, res: res });
       });
     });
-    var secao = el('section', { class: 'painel painel-grafico' });
-    secao.appendChild(el('div', { class: 'painel-lado-topo' }, [el('h2', { class: 'secao-titulo', text: 'Evolução por exercício' })]));
+    var secao = el(embutido ? 'div' : 'section', { class: embutido ? 'grafico-embutido' : 'painel painel-grafico' });
+    if (!embutido) secao.appendChild(el('div', { class: 'painel-lado-topo' }, [el('h2', { class: 'secao-titulo', text: 'Evolução por exercício' })]));
     if (!comDados.length) { secao.appendChild(el('p', { class: 'modal-desc', text: 'O gráfico aparece depois dos primeiros treinos registrados.' })); return secao; }
     var item = comDados.filter(function (c) { return c.b.id === estado.exercicio; })[0] || comDados[0];
     estado.exercicio = item.b.id;
@@ -387,10 +387,10 @@ var Dashboard = (function () {
   }
 
   // ---------- Gráfico C: medidas do corpo ----------
-  function painelMedidas() {
+  function painelMedidas(embutido) {
     var lista = Dados.medidas().slice().reverse(); // da mais antiga para a mais recente
-    var secao = el('section', { class: 'painel painel-grafico' });
-    secao.appendChild(el('div', { class: 'painel-lado-topo' }, [el('h2', { class: 'secao-titulo', text: 'Medidas do corpo' })]));
+    var secao = el(embutido ? 'div' : 'section', { class: embutido ? 'grafico-embutido' : 'painel painel-grafico' });
+    if (!embutido) secao.appendChild(el('div', { class: 'painel-lado-topo' }, [el('h2', { class: 'secao-titulo', text: 'Medidas do corpo' })]));
     if (!lista.length) { secao.appendChild(el('p', { class: 'modal-desc', text: 'O gráfico aparece depois do primeiro registro do corpo (em Configurações).' })); return secao; }
     var campo = Dieta.MEDIDAS.filter(function (x) { return x[0] === estado.medida; })[0] || Dieta.MEDIDAS[0];
     var pontos = lista.filter(function (m) { return m[campo[0]] != null; }).map(function (m) { return { data: m.data, valor: m[campo[0]] }; });
@@ -412,30 +412,78 @@ var Dashboard = (function () {
     return secao;
   }
 
-  // Página "Dashboard": medidas do corpo e fotos, gráficos interativos (exercício e medidas), treinos por semana
-  // e a evolução das cargas nos exercícios.
+  // ---------- Página "Dashboard" (opção 2): duas seções, Força e Corpo ----------
+  function secaoFaixa(titulo, chip, classe, filhos) {
+    return el('section', { class: 'cartao-painel secao-faixa ' + (classe || '') }, [
+      el('div', { class: 'faixa-titulo' }, [el('span', { text: titulo }), el('span', { class: 'faixa-espaco' }), chip ? el('span', { class: 'faixa-chip', text: chip }) : null])
+    ].concat(filhos));
+  }
+  function resultadoTexto(x) { return x.semCarga ? x.reps + ' reps' : fmt(x.carga) + ' kg × ' + x.reps; }
+  // Exercícios com treinos finalizados: { b, res (do mais antigo ao mais novo), recordes: datas em que bateu o próprio recorde }.
+  function exerciciosComDados() {
+    var finalizados = {}, l = [];
+    Dados.historico().forEach(function (r) { finalizados[r.id] = 1; });
+    Dados.GRUPOS.forEach(function (gr) {
+      Dados.biblioteca(gr[0], true).forEach(function (b) {
+        var res = Dados.resultadosDaBase(b.id).filter(function (x) { return finalizados[x.registroId]; });
+        if (!res.length) return;
+        var melhor = null, recs = [];
+        res.forEach(function (x) {
+          var bate = !melhor || (x.semCarga ? x.reps > melhor.reps : x.carga > melhor.carga || (x.carga === melhor.carga && x.reps > melhor.reps));
+          if (bate) { if (melhor) recs.push(x.data); melhor = x; }
+        });
+        l.push({ b: b, grupo: gr, res: res, melhor: melhor, recordes: recs });
+      });
+    });
+    return l;
+  }
   function render(raiz) {
-    var segs = semanas(SEMANAS);
-    var medidas = Dados.medidas().slice().reverse(); // da mais antiga para a mais recente
+    var hoje = UI.hoje(), mes = hoje.slice(0, 7), dados = exerciciosComDados();
     raiz.appendChild(el('div', { class: 'pagina-topo' }, el('div', null, [
       el('h1', { class: 'pagina-titulo', text: 'Dashboard' }),
-      el('div', { class: 'pagina-subtitulo', text: 'Evolução das medidas, das fotos e de cada exercício.' })
+      el('div', { class: 'pagina-subtitulo', text: 'Força e corpo desde ' + UI.fmtData(Dados.inicioProjeto()) + '.' })
     ])));
     var pend = Dieta.painelPendente();
     if (pend) raiz.appendChild(pend);
-    // Gráficos interativos: um exercício em detalhe e as medidas do corpo.
-    raiz.appendChild(el('div', { class: 'grade-graficos-interativos' }, [painelExercicio(), painelMedidas()]));
-    // Cartões das medidas (atual e diferença desde o início) e comparação de fotos.
-    if (medidas.length) raiz.appendChild(el('h2', { class: 'secao-titulo titulo-manual', text: 'Corpo' }));
-    Dieta.renderEvolucao(raiz);
-    var dadosTreino = segs.map(function (s) { var n = treinosNaSemana(s), m = minutosNaSemana(s); return { rotulo: rotuloSemana(s), valor: n, dica: 'Semana de ' + UI.fmtDiaMes(s) + ': ' + n + (n === 1 ? ' treino' : ' treinos') + (m ? ' · ' + m + ' min' : '') }; });
-    var maxTreino = Math.max(5, Math.max.apply(null, dadosTreino.map(function (d) { return d.valor; })));
-    raiz.appendChild(el('h2', { class: 'secao-titulo titulo-manual', text: 'Treino' }));
-    raiz.appendChild(el('div', { class: 'grade-graficos-dash' }, [
-      cartaoGrafico('Treinos por semana', 'Treinos feitos, de segunda a domingo', barras(dadosTreino, maxTreino, '', 'cor-treino'),
-        tabelaSimples(['Semana', 'Treinos', 'Minutos'], segs.slice().reverse().map(function (s) { return [UI.fmtDiaMes(s), String(treinosNaSemana(s)), String(minutosNaSemana(s))]; })))
+
+    // ----- Força: gráfico do exercício, recordes e a carga de cada exercício -----
+    var recMes = dados.reduce(function (s, d) { return s + d.recordes.filter(function (r) { return r.slice(0, 7) === mes; }).length; }, 0);
+    var recentes = dados.map(function (d) { return { nome: d.b.nome, valor: resultadoTexto(d.melhor), data: d.melhor.data }; });
+    var rc = Dados.recordesCorrida();
+    if (rc.pace) recentes.push({ nome: 'Corrida · ritmo', valor: Treinos.ritmo(rc.pace.valor, 1), data: rc.pace.registro.data });
+    if (rc.distancia) recentes.push({ nome: 'Corrida · distância', valor: fmt(rc.distancia.valor, 2) + ' km', data: rc.distancia.registro.data });
+    recentes.sort(function (a, b) { return a.data < b.data ? 1 : a.data > b.data ? -1 : 0; });
+    var listaRec = el('div', { class: 'forca-recordes' }, [el('div', { class: 'cartao-titulo' }, [el('span', { text: 'Recordes' }), el('em', { text: 'mais recentes primeiro' })])].concat(
+      recentes.length ? recentes.slice(0, 7).map(function (r) { return el('div', { class: 'recorde-linha', title: 'Em ' + UI.fmtData(r.data) }, [el('span', { text: r.nome }), el('strong', { text: r.valor })]); })
+        : [el('p', { class: 'cartao-mut', text: 'Os recordes aparecem conforme você registra os treinos.' })]));
+    var blocos = dados.slice().sort(function (a, b) { return a.res[a.res.length - 1].data < b.res[b.res.length - 1].data ? 1 : -1; }).map(function (d) {
+      var ult = d.res[d.res.length - 1], pri = d.res[0], sc = ult.semCarga, dif = sc ? ult.reps - pri.reps : ult.carga - pri.carga;
+      return el('button', { type: 'button', class: 'bloco-exercicio', title: 'Ver no gráfico', onclick: function () { estado.exercicio = d.b.id; App.atualizar(); window.scrollTo(0, 0); } }, [
+        el('span', { class: 'bloco-nome', text: d.b.nome }),
+        el('strong', { text: sc ? ult.reps + ' reps' : fmt(ult.carga) + ' kg' }),
+        el('span', { class: 'bloco-dif ' + (dif > 0 ? 'positivo' : dif < 0 ? 'negativo' : ''), text: d.res.length > 1 ? (dif > 0 ? '+' : dif < 0 ? '−' : '') + fmt(Math.abs(dif)) + (sc ? ' reps' : ' kg') : 'primeiro treino' })
+      ]);
+    });
+    raiz.appendChild(secaoFaixa('Força', '◆ ' + recMes + (recMes === 1 ? ' recorde no mês' : ' recordes no mês'), 'faixa-forca', [
+      el('div', { class: 'grade-faixa' }, [painelExercicio(true), listaRec]),
+      blocos.length ? el('div', { class: 'blocos-exercicios' }, blocos) : null
     ]));
-    raiz.appendChild(el('section', { class: 'painel' }, [el('h2', { class: 'secao-titulo', text: 'Evolução nos exercícios' }), progressoExercicios()]));
+
+    // ----- Corpo: gráfico das medidas, as medidas atuais e as fotos -----
+    var lista = Dados.medidas(), prox = Dados.proximaMedida();
+    var inicial = lista[lista.length - 1], atual = lista[0];
+    var tiles = Dieta.MEDIDAS.map(function (x) {
+      var v = atual ? atual[x[0]] : null, v0 = inicial ? inicial[x[0]] : null, d = v != null && v0 != null ? v - v0 : null;
+      return el('button', { type: 'button', class: 'bloco-exercicio' + (estado.medida === x[0] ? ' ativo' : ''), title: 'Ver no gráfico', onclick: function () { estado.medida = x[0]; App.atualizar(); } }, [
+        el('span', { class: 'bloco-nome', text: x[1].replace(' em jejum', '') }),
+        el('strong', { text: v != null ? fmt(v) + ' ' + x[2] : '—' }),
+        el('span', { class: 'bloco-dif', text: lista.length > 1 && d != null ? (d >= 0 ? '+' : '−') + fmt(Math.abs(d)) + ' ' + x[2] + ' desde ' + UI.fmtDiaMes(inicial.data) : v != null ? 'ponto de partida' : 'sem registro' })
+      ]);
+    });
+    raiz.appendChild(secaoFaixa('Corpo', lista.length ? (Dados.medidaPendente() ? 'hora do registro' : 'próximo registro em ' + UI.fmtDiaMes(prox)) : 'faça o primeiro registro', 'faixa-corpo', [
+      el('div', { class: 'grade-faixa' }, [painelMedidas(true), el('div', { class: 'blocos-medidas' }, tiles)]),
+      lista.length ? Dieta.comparadorFotos(lista) : el('p', { class: 'cartao-mut', text: 'Registre peso, medidas e fotos em Configurações (a cada 2 semanas).' })
+    ]));
   }
   return { render: render };
 })();

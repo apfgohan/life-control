@@ -48,16 +48,17 @@ var App = (function () {
     if (caixa) {
       var r = Patentes.calcular();
       caixa.innerHTML = '';
+      // Como no Controle de Estudos: retrato grande e redondo (a foto do perfil ou, sem foto, o retrato da patente),
+      // o nome, a patente com o XP, a barra e quanto falta para a próxima.
       caixa.appendChild(el('button', { type: 'button', class: 'lateral-perfil', title: 'Ver minha patente', onclick: Patentes.abrir }, [
-        el('span', { class: 'lateral-perfil-topo' }, [
-          fotoPerfil(p),
-          el('span', { class: 'lateral-perfil-texto' }, [
-            el('strong', { class: 'lateral-nome', text: p.nome || 'Meu perfil' }),
-            el('span', { class: 'lateral-patente' }, [Patentes.insignia(r.indice, 'mini'), el('span', { text: r.patente.nome })])
-          ])
+        el('span', { class: 'lateral-retrato' }, p.foto ? fotoPerfil(p) : Patentes.insignia(r.indice, 'retrato-lateral')),
+        el('strong', { class: 'lateral-nome', text: p.nome || 'Meu perfil' }),
+        el('span', { class: 'lateral-patente-linha' }, [
+          el('span', { class: 'lateral-patente' }, [p.foto ? Patentes.insignia(r.indice, 'mini') : null, el('span', { text: r.patente.nome })]),
+          el('span', { class: 'lateral-xp-total' }, [el('strong', { text: UI.fmtNum(r.xp) }), ' XP'])
         ]),
         UI.barra(r.pct),
-        el('span', { class: 'lateral-xp', text: UI.fmtNum(r.xp) + ' XP' + (r.proxima ? ' · faltam ' + UI.fmtNum(r.falta) : '') })
+        el('span', { class: 'lateral-xp', text: r.proxima ? 'Faltam ' + UI.fmtNum(r.falta) + ' XP para ' + r.proxima.nome : 'Patente máxima' })
       ]));
     }
     // Lembretes atrasados ou de hoje: número ao lado do item do menu.

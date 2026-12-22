@@ -186,6 +186,38 @@ var Inicio = (function () {
     ]));
   }
 
+  // Linha de indicadores (como o topo do Dashboard do Controle de Estudos): semana atual comparada à anterior.
+  function cartaoIndicadores() {
+    var hoje = UI.hoje(), seg = segundaDaSemana(hoje), segAnt = UI.somarDias(seg, -7);
+    var diaSemana = Dados.diaDaSemana(hoje);
+    function daSemana(ini, ateDia) {
+      var fim = UI.somarDias(ini, ateDia);
+      return Dados.historico().filter(function (r) { return r.data >= ini && r.data <= fim; });
+    }
+    function segundos(l) { return l.reduce(function (s, r) { return s + (r.tipo === 'corrida' ? Dados.segundosCorrida(r) : Dados.duracaoSeg(r)); }, 0); }
+    // Compara com a semana passada até o mesmo dia da semana.
+    var esta = daSemana(seg, 6), ant = daSemana(segAnt, diaSemana);
+    var meta = Dados.habitos().filter(function (h) { return h.periodo === 'semana' && h.medida === 'treinos'; })[0];
+    function variacao(a, b, fmtV) {
+      var d = a - b;
+      return { texto: d === 0 ? '= semana passada' : (d > 0 ? '▲ ' : '▼ ') + fmtV(Math.abs(d)) + ' vs semana passada', classe: d > 0 ? 'positivo' : d < 0 ? 'negativo' : '' };
+    }
+    function hm(s) { var m = Math.round(s / 60); return Math.floor(m / 60) + 'h' + UI.pad(m % 60); }
+    var vT = variacao(esta.length, ant.length, function (v) { return String(v); });
+    var sE = segundos(esta), sA = segundos(ant), vS = variacao(Math.round(sE / 60), Math.round(sA / 60), function (v) { return v >= 60 ? hm(v * 60) : v + ' min'; });
+    var mes = Dados.resumoDoMes(hoje.slice(0, 7), hoje);
+    var pesos = Dados.medidas().filter(function (m) { return m.peso != null; }), ultP = pesos[0], priP = pesos[pesos.length - 1];
+    function item(rotulo, valor, detalhe, classe) {
+      return el('div', { class: 'indicador' }, [el('span', { class: 'indicador-rotulo', text: rotulo }), el('strong', { class: 'indicador-valor', text: valor }), el('span', { class: 'indicador-detalhe ' + (classe || ''), text: detalhe })]);
+    }
+    return el('section', { class: 'cartao-painel cartao-indicadores' }, [
+      item('Treinos na semana', esta.length + (meta ? '/' + meta.alvo : ''), vT.texto, vT.classe),
+      item('Tempo de treino', sE ? hm(sE) : '0h00', vS.texto, vS.classe),
+      item('Metas do mês', mes.faixa ? Math.floor(mes.pct) + '%' : '—', mes.faixa ? mes.faixa.nome + ' até agora' : 'nenhuma meta decidida'),
+      item('Peso', ultP ? fmt(ultP.peso) + ' kg' : '—', ultP && priP && ultP !== priP ? (ultP.peso - priP.peso >= 0 ? '+' : '−') + fmt(Math.abs(ultP.peso - priP.peso)) + ' kg desde ' + UI.fmtDiaMes(priP.data) : ultP ? 'ponto de partida' : 'registre em Configurações')
+    ]);
+  }
+
   function render(raiz) {
     raiz.appendChild(barraAcoes());
     raiz.appendChild(saudacao());
@@ -193,9 +225,10 @@ var Inicio = (function () {
     if (atual) raiz.appendChild(Treinos.cartaoEmAndamento(atual));
     var pend = Dieta.painelPendente();
     if (pend) raiz.appendChild(pend);
-    raiz.appendChild(el('div', { class: 'grade-inicio grade-21' }, [cartaoTreinos(), cartao('Frase do dia', null, Frases.painel(), 'cartao-frase')]));
-    raiz.appendChild(el('div', { class: 'grade-inicio grade-4' }, [cartaoSemana(), cartaoMes(), cartaoRecordes(), cartaoPeso()]));
-    raiz.appendChild(Habitos.painelHoje());
+    // Opção 2: indicadores no topo, os treinos, e embaixo as metas do mês e a frase do dia.
+    raiz.appendChild(cartaoIndicadores());
+    raiz.appendChild(cartaoTreinos());
+    raiz.appendChild(el('div', { class: 'grade-inicio grade-11' }, [cartaoMes(), cartao('Frase do dia', null, Frases.painel(), 'cartao-frase')]));
   }
 
   return { render: render };

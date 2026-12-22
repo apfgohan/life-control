@@ -297,7 +297,7 @@ var Dieta = (function () {
 
   function comparadorFotos(lista) {
     var comFoto = lista.filter(function (m) { return ANGULOS.some(function (a) { return m.fotos[a[0]]; }); });
-    if (!comFoto.length) return el('section', { class: 'painel' }, [el('h2', { class: 'secao-titulo', text: 'Comparar fotos' }), el('p', { class: 'modal-desc', text: 'As fotos dos registros de domingo aparecem aqui para comparar.' })]);
+    if (!comFoto.length) return el('section', { class: 'painel' }, [el('h2', { class: 'secao-titulo', text: 'Comparar fotos' }), el('p', { class: 'modal-desc', text: 'As fotos dos registros do corpo aparecem aqui para comparar.' })]);
     function seletor(padrao) {
       return el('select', null, comFoto.map(function (m) { return el('option', { value: m.id, text: UI.fmtData(m.data), selected: m.id === padrao }); }));
     }
@@ -414,5 +414,5 @@ var Dieta = (function () {
     else renderRegistro(raiz);
   }
 
-  return { render: render, renderEvolucao: renderEvolucao, painelRegistro: painelRegistro, painelDia: painelDia, painelPendente: painelPendente, abrirMedidas: abrirMedidas, MEDIDAS: MEDIDAS };
+  return { render: render, renderEvolucao: renderEvolucao, comparadorFotos: comparadorFotos, painelRegistro: painelRegistro, painelDia: painelDia, painelPendente: painelPendente, abrirMedidas: abrirMedidas, MEDIDAS: MEDIDAS };
 })();

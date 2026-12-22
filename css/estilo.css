@@ -1023,3 +1023,52 @@ h1, h2, p { margin: 0; }
 .gi-dica-linha { display: flex; align-items: center; gap: 4px; }
 .gi-dica-cor { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
 .gi-dica-linha strong { font-size: 13px; }
+/* ---------- Barra lateral e títulos no estilo do Controle de Estudos ---------- */
+.lateral-perfil { align-items: stretch; text-align: center; gap: 6px; padding: 10px 6px 12px; border: 0; background: none; }
+.lateral-perfil:hover { background: var(--superficie-2); }
+.lateral-retrato { display: flex; justify-content: center; margin-bottom: 2px; }
+.lateral-retrato .perfil-foto { width: 92px; height: 92px; font-size: 34px; border: 3px solid var(--superficie); box-shadow: 0 0 0 3px var(--azul); }
+.insignia.retrato-lateral { width: 96px; height: 96px; filter: drop-shadow(0 4px 10px rgba(31, 59, 137, .18)); }
+.lateral-nome { font-size: 15px; font-weight: 800; white-space: normal; }
+.lateral-patente-linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lateral-patente { padding: 2px 10px 2px 4px; border-radius: 99px; background: var(--amarelo-claro); color: var(--amarelo-texto); font-weight: 800; }
+.lateral-patente:has(> span:only-child) { padding-left: 10px; }
+.lateral-xp-total { font-size: 12px; color: var(--texto-2); }
+.lateral-xp-total strong { color: var(--texto); }
+.lateral-perfil .barra-preenchida { background: var(--amarelo); }
+.lateral-xp { text-align: left; font-size: 11.5px; }
+.lateral-mini .lateral-retrato .perfil-foto, .lateral-mini .insignia.retrato-lateral { width: 40px; height: 40px; }
+.lateral-mini .lateral-patente-linha { display: none; }
+.pagina-topo > div:first-child { border-left: 4px solid var(--azul); padding-left: 14px; }
+/* ---------- Dashboard opção 2: seções Força e Corpo ---------- */
+.secao-faixa { padding: 0; overflow: hidden; margin-bottom: 16px; }
+.secao-faixa > *:not(.faixa-titulo) { margin-left: 16px; margin-right: 16px; }
+.secao-faixa > *:last-child { margin-bottom: 16px; }
+.faixa-titulo { display: flex; align-items: center; gap: 8px; padding: 11px 16px; margin-bottom: 14px; background: var(--azul); color: #fff; font-size: 12.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+.faixa-corpo .faixa-titulo { background: var(--teal); }
+.faixa-espaco { flex: 1; }
+.faixa-chip { padding: 3px 10px; border-radius: 99px; background: rgba(255, 255, 255, .18); letter-spacing: 0; text-transform: none; font-weight: 700; font-size: 12px; }
+.grade-faixa { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.forca-recordes .cartao-titulo { margin-bottom: 4px; }
+.blocos-exercicios { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 14px; }
+.blocos-medidas { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.bloco-exercicio { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 10px; background: var(--superficie-2); color: var(--texto); text-align: left; cursor: pointer; }
+.bloco-exercicio:hover, .bloco-exercicio.ativo { border-color: var(--azul-borda); background: var(--azul-claro); }
+.bloco-nome { font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: var(--texto-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bloco-exercicio strong { font-size: 20px; font-weight: 800; }
+.bloco-dif { font-size: 12px; color: var(--texto-2); font-weight: 600; }
+.bloco-dif.positivo { color: var(--verde-texto); }
+.bloco-dif.negativo { color: var(--vermelho); }
+.secao-faixa .painel { box-shadow: none; margin-top: 14px; }
+.grade-11 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.cartao-indicadores { flex-direction: row; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0; margin-bottom: 14px; padding: 18px 8px; }
+.indicador { display: flex; flex-direction: column; gap: 2px; padding: 0 16px; border-left: 1px solid var(--borda); }
+.indicador:first-child { border-left: 0; }
+.indicador-rotulo { font-size: 12px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.indicador-valor { font-size: 34px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; }
+.indicador-detalhe { font-size: 12.5px; color: var(--texto-2); font-weight: 600; }
+.indicador-detalhe.positivo { color: var(--verde-texto); }
+.indicador-detalhe.negativo { color: var(--vermelho); }
+.cartao-treinos { margin-bottom: 14px; }
+@media (max-width: 1000px) { .grade-faixa { grid-template-columns: 1fr; } }
+@media (max-width: 760px) { .grade-11 { grid-template-columns: 1fr; } .cartao-indicadores { grid-template-columns: 1fr 1fr; row-gap: 14px; } .indicador:nth-child(3) { border-left: 0; } .indicador-valor { font-size: 26px; } }
