@@ -1076,3 +1076,6 @@ h1, h2, p { margin: 0; }
 .gi-barra.ativa { fill: var(--serie-1); }
 .leg-barra { width: 10px; height: 10px; border-radius: 2px; background: #9fc3f0; display: inline-block; margin-right: 2px; }
 .gi-linha, .gi-ponto { stroke-width: 2; }
+.gi-coluna { fill: #9fc3f0; }
+.gi-coluna.destaque { fill: var(--azul); }
+.gi-coluna.ativa { fill: var(--serie-1); }

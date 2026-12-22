@@ -262,7 +262,7 @@ var Dashboard = (function () {
 
   // ---------- Gráfico A: evolução de um exercício ----------
   // Carga em linha (kg) e volume em barras embaixo, com os valores reais.
-  var estado = { exercicio: null, periodo: 'tudo', medida: 'peso' };
+  var estado = { exercicio: null, periodo: 'tudo', aba: 'carga', medida: 'peso' };
   var PERIODOS_GRAF = [['30', '1 mês'], ['90', '3 meses'], ['tudo', 'Tudo']];
   function painelExercicio(embutido) {
     var finalizados = {};
@@ -297,90 +297,81 @@ var Dashboard = (function () {
       secao.appendChild(graficoInterativo(pts, { unidade: ' reps', casas: 0, titulo: item.b.nome + ' · repetições' }));
       return secao;
     }
-    // Carga (linha, em kg) e volume (barras embaixo). Recorde: mais carga, ou a mesma carga com mais repetições.
+    // Duas abas: Carga (linha, eixo em kg) e Volume (colunas). Uma coisa de cada vez, sem misturar escalas.
     var melhor = null, recordes = res.map(function (x) {
       var bate = !melhor || x.carga > melhor.carga || (x.carga === melhor.carga && x.reps > melhor.reps);
       if (bate) melhor = x;
       return bate;
     });
-    var ultimo = res[res.length - 1], primeiro = res[0], dif = ultimo.carga - primeiro.carga;
-    secao.appendChild(el('div', { class: 'grafico-legenda-series' }, [
-      el('span', { class: 'serie-leg' }, [svg('svg', { viewBox: '0 0 22 8', class: 'serie-leg-traco', 'aria-hidden': 'true' }, [svg('line', { x1: 1, y1: 4, x2: 21, y2: 4, 'stroke-width': 2.5, 'stroke-linecap': 'round', style: 'stroke:var(--serie-1)' })]),
-        'Carga ', el('strong', { text: fmt(ultimo.carga) + ' kg × ' + ultimo.reps }),
-        res.length > 1 ? el('span', { class: dif > 0 ? 'positivo' : dif < 0 ? 'negativo' : '', text: ' ' + (dif > 0 ? '+' : dif < 0 ? '−' : '') + fmt(Math.abs(dif)) + ' kg' }) : null]),
-      el('span', { class: 'serie-leg' }, [el('i', { class: 'leg-barra', 'aria-hidden': 'true' }), 'Volume ', el('strong', { text: fmt(ultimo.carga * ultimo.reps, 0) + ' kg' })]),
-      el('span', { class: 'serie-leg' }, [el('i', { class: 'leg-recorde', 'aria-hidden': 'true' }), 'recorde ', el('strong', { text: fmt(melhor.carga) + ' kg × ' + melhor.reps })])
-    ]));
-    secao.appendChild(graficoCargaVolume(res, recordes, item.b.nome));
-    secao.appendChild(el('p', { class: 'campo-ajuda', text: 'Volume: carga × repetições da última série de cada treino. Losango: recorde (mais carga, ou a mesma carga com mais repetições).' }));
+    var ultimo = res[res.length - 1], primeiro = res[0];
+    secao.querySelector('.grafico-controles').insertBefore(segmentado([['carga', 'Carga'], ['volume', 'Volume']], estado.aba, function (v) { estado.aba = v; App.atualizar(); }), secao.querySelector('.grafico-controles').children[1]);
+    if (estado.aba === 'volume') {
+      var vols = res.map(function (x) { return x.carga * x.reps; }), iMax = vols.indexOf(Math.max.apply(null, vols));
+      var media = Math.round(vols.reduce(function (s, v) { return s + v; }, 0) / vols.length);
+      secao.appendChild(el('div', { class: 'grafico-resumo' }, [
+        el('span', null, ['Último ', el('strong', { text: fmt(vols[vols.length - 1], 0) + ' kg' })]),
+        el('span', null, ['Maior ', el('strong', { text: fmt(vols[iMax], 0) + ' kg' }), ' (' + UI.fmtDiaMes(res[iMax].data) + ')']),
+        el('span', null, ['Média ', el('strong', { text: fmt(media, 0) + ' kg' })])
+      ]));
+      secao.appendChild(graficoColunas(res.map(function (x, i) { return { data: x.data, valor: vols[i], extra: fmt(x.carga) + ' kg × ' + x.reps, destaque: i === iMax }; }), { unidade: ' kg', titulo: item.b.nome + ' · volume' }));
+      secao.appendChild(el('p', { class: 'campo-ajuda', text: 'Volume: carga × repetições da última série de cada treino. A coluna mais escura é o maior volume.' }));
+    } else {
+      var dif = ultimo.carga - primeiro.carga;
+      secao.appendChild(el('div', { class: 'grafico-resumo' }, [
+        el('span', null, ['Atual ', el('strong', { text: fmt(ultimo.carga) + ' kg × ' + ultimo.reps })]),
+        el('span', null, ['Recorde ', el('strong', { text: fmt(melhor.carga) + ' kg × ' + melhor.reps })]),
+        res.length > 1 ? el('span', { class: dif > 0 ? 'positivo' : dif < 0 ? 'negativo' : '', text: (dif > 0 ? '+' : dif < 0 ? '−' : '') + fmt(Math.abs(dif)) + ' kg desde ' + UI.fmtDiaMes(primeiro.data) }) : null
+      ]));
+      secao.appendChild(graficoInterativo(res.map(function (x, i) { return { data: x.data, valor: x.carga, destaque: recordes[i], extra: x.reps + ' repetições' }; }), { unidade: ' kg', titulo: item.b.nome + ' · carga' }));
+      secao.appendChild(el('p', { class: 'campo-ajuda', text: 'Carga da última série de cada treino. Losango: recorde (mais carga, ou a mesma carga com mais repetições).' }));
+    }
     return secao;
   }
 
-  // Linha da carga em cima e barras do volume embaixo, no mesmo eixo de datas; o mouse (ou o dedo, ou as setas)
-  // marca o treino nos dois e mostra carga × repetições e o volume.
-  function graficoCargaVolume(res, recordes, titulo) {
+  // Colunas por treino (eixo de datas), com dica ao passar o mouse, tocar ou usar as setas.
+  function graficoColunas(pontos, o) {
+    o = o || {};
     var caixa = el('div', { class: 'grafico-interativo' });
-    var L = 520, A = 270, esq = 50, dir = 14, topo = 12, baseL = 170, topoB = 186, baseB = 244;
-    var t = res.map(function (x) { return new Date(x.data + 'T12:00:00').getTime(); }), t0 = t[0], t1 = t[t.length - 1];
-    var cargas = res.map(function (x) { return x.carga; }), vols = res.map(function (x) { return x.carga * x.reps; });
-    var ticks = escalaBonita(Math.min.apply(null, cargas), Math.max.apply(null, cargas), 4), ymin = ticks[0], ymax = ticks[ticks.length - 1];
-    var vmax = Math.max.apply(null, vols) || 1;
-    function x(i) { return t1 === t0 ? (esq + L - dir) / 2 : esq + 8 + (L - esq - dir - 16) * (t[i] - t0) / (t1 - t0); }
-    function y(v) { return baseL - (baseL - topo) * (v - ymin) / (ymax - ymin); }
-    function yb(v) { return baseB - (baseB - topoB) * v / vmax; }
-    // Largura das barras: até 16 px, sem encostar na vizinha.
-    var menorPasso = res.length > 1 ? Math.min.apply(null, res.slice(1).map(function (r, i) { return x(i + 1) - x(i); })) : 40;
-    var lb = Math.max(3, Math.min(16, menorPasso * 0.6));
+    var L = 520, A = 220, esq = 50, dir = 14, topo = 14, base = A - 28;
+    var t = pontos.map(function (p) { return new Date(p.data + 'T12:00:00').getTime(); }), t0 = t[0], t1 = t[t.length - 1];
+    var ticks = escalaBonita(0, Math.max.apply(null, pontos.map(function (p) { return p.valor; })), 4), ymax = ticks[ticks.length - 1];
+    function x(i) { return t1 === t0 ? (esq + L - dir) / 2 : esq + 12 + (L - esq - dir - 24) * (t[i] - t0) / (t1 - t0); }
+    function y(v) { return base - (base - topo) * v / ymax; }
+    var passo = pontos.length > 1 ? Math.min.apply(null, pontos.slice(1).map(function (p, i) { return x(i + 1) - x(i); })) : 40;
+    var lb = Math.max(4, Math.min(22, passo * 0.65));
     var g = [];
     ticks.forEach(function (v) {
-      g.push(svg('line', { x1: esq, x2: L - dir, y1: y(v), y2: y(v), class: v === ymin ? 'eixo' : 'grade' }));
-      var tx = svg('text', { x: esq - 8, y: y(v) + 4, class: 'rotulo-y', 'text-anchor': 'end' }); tx.textContent = fmt(v) + ' kg'; g.push(tx);
+      g.push(svg('line', { x1: esq, x2: L - dir, y1: y(v), y2: y(v), class: v === 0 ? 'eixo' : 'grade' }));
+      var tx = svg('text', { x: esq - 8, y: y(v) + 4, class: 'rotulo-y', 'text-anchor': 'end' }); tx.textContent = fmt(v, 0); g.push(tx);
     });
-    g.push(svg('line', { x1: esq, x2: L - dir, y1: baseB, y2: baseB, class: 'eixo' }));
-    var tv = svg('text', { x: esq - 8, y: topoB + 8, class: 'rotulo-y', 'text-anchor': 'end' }); tv.textContent = 'volume'; g.push(tv);
-    [0, Math.floor((res.length - 1) / 2), res.length - 1].filter(function (i, k, a) { return a.indexOf(i) === k; }).forEach(function (i) {
-      var tx = svg('text', { x: x(i), y: A - 8, class: 'rotulo-x', 'text-anchor': res.length === 1 ? 'middle' : i === 0 ? 'start' : i === res.length - 1 ? 'end' : 'middle' });
-      tx.textContent = UI.fmtDiaMes(res[i].data); g.push(tx);
+    [0, Math.floor((pontos.length - 1) / 2), pontos.length - 1].filter(function (i, k, a) { return a.indexOf(i) === k; }).forEach(function (i) {
+      var tx = svg('text', { x: x(i), y: A - 8, class: 'rotulo-x', 'text-anchor': pontos.length === 1 ? 'middle' : i === 0 ? 'start' : i === pontos.length - 1 ? 'end' : 'middle' });
+      tx.textContent = UI.fmtDiaMes(pontos[i].data); g.push(tx);
     });
-    // Barras de volume (ponta de cima arredondada, base reta).
-    var barras = vols.map(function (v, i) {
-      var h = Math.max(2, baseB - yb(v)), x0 = x(i) - lb / 2, r = Math.min(4, h, lb / 2), y0 = baseB - h;
-      return svg('path', { d: 'M' + x0 + ',' + baseB + 'V' + (y0 + r) + 'Q' + x0 + ',' + y0 + ' ' + (x0 + r) + ',' + y0 + 'H' + (x0 + lb - r) + 'Q' + (x0 + lb) + ',' + y0 + ' ' + (x0 + lb) + ',' + (y0 + r) + 'V' + baseB + 'Z', class: 'gi-barra' });
+    var barras = pontos.map(function (p, i) {
+      var h = Math.max(2, base - y(p.valor)), x0 = x(i) - lb / 2, r = Math.min(4, h, lb / 2), y0 = base - h;
+      return svg('path', { d: 'M' + x0 + ',' + base + 'V' + (y0 + r) + 'Q' + x0 + ',' + y0 + ' ' + (x0 + r) + ',' + y0 + 'H' + (x0 + lb - r) + 'Q' + (x0 + lb) + ',' + y0 + ' ' + (x0 + lb) + ',' + (y0 + r) + 'V' + base + 'Z', class: 'gi-coluna' + (p.destaque ? ' destaque' : '') });
     });
     g = g.concat(barras);
-    if (res.length > 1) {
-      g.push(svg('path', { d: 'M' + cargas.map(function (v, i) { return x(i) + ',' + y(v); }).join('L') + 'L' + x(res.length - 1) + ',' + baseL + 'L' + x(0) + ',' + baseL + 'Z', class: 'gi-area' }));
-      g.push(svg('polyline', { points: cargas.map(function (v, i) { return x(i) + ',' + y(v); }).join(' '), class: 'gi-linha' }));
-    }
-    cargas.forEach(function (v, i) {
-      g.push(recordes[i] ? svg('rect', { x: x(i) - 5, y: y(v) - 5, width: 10, height: 10, transform: 'rotate(45 ' + x(i) + ' ' + y(v) + ')', class: 'gi-ponto' })
-        : svg('circle', { cx: x(i), cy: y(v), r: res.length > 30 ? 2.5 : 3.5, class: 'gi-ponto' }));
-    });
-    var mira = svg('line', { x1: 0, x2: 0, y1: topo, y2: baseB, class: 'gi-mira', visibility: 'hidden' });
-    var marca = svg('circle', { cx: 0, cy: 0, r: 6, class: 'gi-marca', visibility: 'hidden' });
-    g.push(mira, marca, svg('rect', { x: esq - 10, y: 0, width: L - esq - dir + 20, height: A, class: 'alvo' }));
-    var grafico = svg('svg', { viewBox: '0 0 ' + L + ' ' + A, class: 'grafico gi-svg', role: 'img', tabindex: '0',
-      'aria-label': titulo + ': carga de ' + fmt(cargas[0]) + ' kg em ' + UI.fmtData(res[0].data) + ' a ' + fmt(cargas[cargas.length - 1]) + ' kg em ' + UI.fmtData(res[res.length - 1].data) + ', com o volume de cada treino em barras' }, g);
+    g.push(svg('rect', { x: esq - 10, y: 0, width: L - esq - dir + 20, height: A, class: 'alvo' }));
+    var grafico = svg('svg', { viewBox: '0 0 ' + L + ' ' + A, class: 'grafico gi-svg', role: 'img', tabindex: '0', 'aria-label': (o.titulo || '') + ': ' + pontos.length + ' treinos, de ' + fmt(pontos[0].valor, 0) + (o.unidade || '') + ' a ' + fmt(pontos[pontos.length - 1].valor, 0) + (o.unidade || '') }, g);
     var dica = el('div', { class: 'gi-dica', hidden: true }), atual = -1;
     function mostrar(i) {
       atual = i;
-      var cx = x(i), cy = y(cargas[i]);
-      mira.setAttribute('x1', cx); mira.setAttribute('x2', cx); mira.setAttribute('visibility', 'visible');
-      marca.setAttribute('cx', cx); marca.setAttribute('cy', cy); marca.setAttribute('visibility', 'visible');
       barras.forEach(function (b, k) { b.classList.toggle('ativa', k === i); });
       dica.innerHTML = '';
-      dica.appendChild(el('span', { class: 'gi-dica-data', text: UI.fmtData(res[i].data) }));
-      dica.appendChild(el('strong', { text: fmt(res[i].carga) + ' kg × ' + res[i].reps + (recordes[i] ? ' · recorde' : '') }));
-      dica.appendChild(el('span', { class: 'gi-dica-extra', text: 'Volume ' + fmt(vols[i], 0) + ' kg' }));
+      dica.appendChild(el('span', { class: 'gi-dica-data', text: UI.fmtData(pontos[i].data) }));
+      dica.appendChild(el('strong', { text: fmt(pontos[i].valor, 0) + (o.unidade || '') }));
+      if (pontos[i].extra) dica.appendChild(el('span', { class: 'gi-dica-extra', text: pontos[i].extra }));
       dica.hidden = false;
-      var p = cx / L * 100;
-      dica.style.left = p + '%'; dica.style.top = (cy / A * 100) + '%';
+      var p = x(i) / L * 100;
+      dica.style.left = p + '%'; dica.style.top = (y(pontos[i].valor) / A * 100) + '%';
       dica.classList.toggle('a-esquerda', p > 65);
     }
-    function esconder() { mira.setAttribute('visibility', 'hidden'); marca.setAttribute('visibility', 'hidden'); barras.forEach(function (b) { b.classList.remove('ativa'); }); dica.hidden = true; }
+    function esconder() { barras.forEach(function (b) { b.classList.remove('ativa'); }); dica.hidden = true; }
     function maisProximo(ev) {
       var e = ev.touches ? ev.touches[0] : ev, r = grafico.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * L, m = 0;
-      res.forEach(function (q, i) { if (Math.abs(x(i) - px) < Math.abs(x(m) - px)) m = i; });
+      pontos.forEach(function (q, i) { if (Math.abs(x(i) - px) < Math.abs(x(m) - px)) m = i; });
       return m;
     }
     grafico.addEventListener('mousemove', function (ev) { mostrar(maisProximo(ev)); });
@@ -388,15 +379,13 @@ var Dashboard = (function () {
     grafico.addEventListener('touchmove', function (ev) { mostrar(maisProximo(ev)); }, { passive: true });
     grafico.addEventListener('mouseleave', esconder);
     grafico.addEventListener('blur', esconder);
-    grafico.addEventListener('focus', function () { mostrar(res.length - 1); });
+    grafico.addEventListener('focus', function () { mostrar(pontos.length - 1); });
     grafico.addEventListener('keydown', function (ev) {
-      if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { ev.preventDefault(); mostrar(Math.max(0, Math.min(res.length - 1, (atual < 0 ? res.length - 1 : atual) + (ev.key === 'ArrowLeft' ? -1 : 1)))); }
+      if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') { ev.preventDefault(); mostrar(Math.max(0, Math.min(pontos.length - 1, (atual < 0 ? pontos.length - 1 : atual) + (ev.key === 'ArrowLeft' ? -1 : 1)))); }
     });
     caixa.appendChild(grafico); caixa.appendChild(dica);
     return caixa;
   }
-
-  // ---------- Gráfico C: medidas do corpo ----------
   function painelMedidas(embutido) {
     var lista = Dados.medidas().slice().reverse(); // da mais antiga para a mais recente
     var secao = el(embutido ? 'div' : 'section', { class: embutido ? 'grafico-embutido' : 'painel painel-grafico' });
