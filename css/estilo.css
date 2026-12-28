@@ -1079,3 +1079,10 @@ h1, h2, p { margin: 0; }
 .gi-coluna { fill: #9fc3f0; }
 .gi-coluna.destaque { fill: var(--azul); }
 .gi-coluna.ativa { fill: var(--serie-1); }
+/* ---------- Etiqueta do equipamento ---------- */
+.etiqueta-equip { display: inline-flex; align-items: center; margin-left: 4px; padding: 1px 8px; border-radius: 6px; border: 1px solid; font-size: 11px; font-weight: 700; line-height: 1.5; vertical-align: 2px; white-space: nowrap; }
+.eq-livre { background: #fff4d1; border-color: #f0d78a; color: #7a5600; }
+.eq-maquina { background: #e3e9f8; border-color: #c3cfee; color: #1f3b89; }
+.eq-plate { background: #ece6fb; border-color: #d3c6f3; color: #4b2a8f; }
+.eq-corpo { background: #dcf3e3; border-color: #b5e2c3; color: #0c6a28; }
+.exercicio-meta .etiqueta-equip { margin-left: 0; margin-right: 4px; }

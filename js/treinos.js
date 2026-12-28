@@ -25,10 +25,13 @@ var Treinos = (function () {
     return e.series.map(function (s) { return s.pct + '% ' + kg(Dados.cargaDaSerie(e.carga, s, e.equipamento)); }).join(' · ');
   }
   function nomeEquip(e) { var x = Dados.EQUIPAMENTOS.filter(function (q) { return q[0] === e.equipamento; })[0]; return x ? x[1] : 'Peso livre'; }
-  // "3 séries · Máquina · descansos 45 s / 2 min"
+  // Etiqueta do equipamento, ao lado do nome do exercício (Peso livre, Máquina, Plate Load, Peso do corpo).
+  function etiquetaEquip(e) { return el('span', { class: 'etiqueta-equip eq-' + (e.equipamento || 'livre'), text: nomeEquip(e) }); }
+  function nomeComEquip(e, classe) { return el('span', { class: classe || 'exercicio-nome' }, [e.nome, ' ', etiquetaEquip(e)]); }
+  // "3 séries · descansos 45 s / 2 min" (o equipamento vai na etiqueta ao lado do nome)
   function metaExercicio(e) {
     var d = e.series.map(function (s) { return s.descanso || 0; }).filter(function (x, i) { return x && i < e.series.length - 1; });
-    return e.series.length + (e.series.length === 1 ? ' série' : ' séries') + ' · ' + nomeEquip(e) + (d.length ? ' · descanso ' + d.map(UI.fmtTempo).join(' / ') : '');
+    return e.series.length + (e.series.length === 1 ? ' série' : ' séries') + (d.length ? ' · descanso ' + d.map(UI.fmtTempo).join(' / ') : '');
   }
 
   // Cronômetro: qualquer elemento com data-desde (timestamp) mostra o tempo decorrido, atualizado a cada segundo.
@@ -350,7 +353,8 @@ var Treinos = (function () {
     function textoEquip() {
       var nome = Dados.EQUIPAMENTOS.filter(function (q) { return q[0] === equipamento; })[0][1];
       if (equipamento === 'corpo') return nome + ': sem carga, você registra só as repetições.';
-      return nome + ': ' + (equipamento === 'maquina' ? 'cargas arredondadas para baixo, de ' + Dados.PASSO_MAQUINA + ' em ' + Dados.PASSO_MAQUINA + ' kg (85 kg a 50% = 40 kg).' : 'cargas arredondadas para o kg mais próximo.');
+      var passo = Dados.passoDe(equipamento);
+      return nome + ': ' + (passo ? 'cargas arredondadas para baixo, de ' + fmtKg(passo) + ' em ' + fmtKg(passo) + ' kg' + (equipamento === 'maquina' ? ' (85 kg a 50% = 40 kg).' : ' (anilhas).') : 'cargas arredondadas para o kg mais próximo.');
     }
     var ajudaEquip = el('span', { class: 'campo-ajuda' });
     var carga = el('input', { type: 'text', inputMode: 'decimal', value: e && e.carga ? String(e.carga).replace('.', ',') : '', placeholder: 'Ex.: 80' });
@@ -460,7 +464,7 @@ var Treinos = (function () {
         var cartao = el('div', { class: 'exercicio-cartao' }, [
           el('span', { class: 'exercicio-numero', text: i + 1 }),
           el('button', { type: 'button', class: 'exercicio-corpo', title: 'Editar', onclick: function () { editarExercicio(t.id, e.id); } }, [
-            el('span', { class: 'exercicio-nome', text: e.nome }),
+            nomeComEquip(e),
             el('span', { class: 'exercicio-meta', text: metaExercicio(e) + ' · último: ' + textoUltimo(u) + (pr ? ' · PR: ' + resultado(pr.carga, pr.reps, pr.semCarga) : '') }),
             el('span', { class: 'exercicio-series', text: resumoSeries(e) })
           ]),
@@ -578,8 +582,8 @@ var Treinos = (function () {
       var u = Dados.ultimoResultado(e.id);
       return el('a', { class: 'execucao-item', href: '#/treino/' + e.id }, [
         el('span', { class: 'execucao-item-texto' }, [
-          el('span', { class: 'exercicio-nome', text: e.nome }),
-          el('span', { class: 'exercicio-meta', text: e.series.length + (e.series.length === 1 ? ' série' : ' séries') + ' · ' + nomeEquip(e) + (semCarga(e) ? '' : ' · carga ' + kg(e.carga)) }),
+          nomeComEquip(e),
+          el('span', { class: 'exercicio-meta', text: e.series.length + (e.series.length === 1 ? ' série' : ' séries') + (semCarga(e) ? '' : ' · carga ' + kg(e.carga)) }),
           el('span', { class: 'execucao-ultimo', text: 'Último: ' + textoUltimo(u) }),
           u && Dados.passouDaFaixa(e, u.reps) ? el('span', { class: 'aumentar-carga', text: semCarga(e) ? '▲ Hora de deixar mais difícil' : '▲ Hora de aumentar a carga' }) : null
         ]),
@@ -593,7 +597,7 @@ var Treinos = (function () {
         return el('a', { class: 'execucao-item feito', href: '#/treino/' + e.id, title: 'Corrigir' }, [
           el('span', { class: 'execucao-item-check' }, UI.icone('check')),
           el('span', { class: 'execucao-item-texto' }, [
-            el('span', { class: 'exercicio-nome', text: e.nome }),
+            nomeComEquip(e),
             el('span', { class: 'exercicio-meta', text: resultado(f.carga, f.reps, f.semCarga, true) })
           ])
         ]);
@@ -602,7 +606,8 @@ var Treinos = (function () {
   }
 
   // Próximo peso da máquina (de 5 em 5 kg) acima da carga atual.
-  function proximoPeso(e) { var p = Dados.PASSO_MAQUINA; return (Math.floor((Number(e.carga) || 0) / p + 1e-9) + 1) * p; }
+  function fmtKg(v) { return Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 1 }); }
+  function proximoPeso(e) { var p = Dados.passoDe(e.equipamento) || Dados.PASSO_MAQUINA; return (Math.floor((Number(e.carga) || 0) / p + 1e-9) + 1) * p; }
 
   // Repetições acima da faixa da série válida: parabéns e sugestão de aumentar a carga.
   // Também comemora um novo recorde (PR) e as metas de recorde batidas agora.
@@ -615,7 +620,7 @@ var Treinos = (function () {
       res.metas.map(function (m) { return el('p', { class: 'parabens-meta', text: 'Meta batida: ' + m.titulo + ' · +' + UI.fmtNum(Dados.xpDaMeta(m)) + ' XP' }); }),
       faixa ? el('p', { class: 'modal-desc', text: 'Você passou da faixa de ' + faixa.min + (faixa.max !== faixa.min ? '-' + faixa.max : '') + ' repetições da série válida em ' + e.nome + '.' }) : null,
       faixa ? el('p', { class: 'parabens-dica', text: semCarga(e) ? 'Na próxima vez, deixe mais difícil: uma variação mais pesada ou um peso extra.'
-        : 'Na próxima vez, aumente a carga' + (e.equipamento === 'maquina' ? ' para ' + kg(proximoPeso(e)) : '') + '.' }) : null
+        : 'Na próxima vez, aumente a carga' + (Dados.passoDe(e.equipamento) ? ' para ' + kg(proximoPeso(e)) : '') + '.' }) : null
     ]), [{ texto: 'Continuar', classe: 'btn-primario', acao: function () { location.hash = '#/treino'; } }]);
   }
 
@@ -654,7 +659,7 @@ var Treinos = (function () {
     raiz.appendChild(el('a', { class: 'link voltar-link', href: '#/treino', text: '‹ Todos os exercícios' }));
     raiz.appendChild(el('section', { class: 'painel exercicio-execucao' }, [
       el('h2', { class: 'exercicio-titulo', text: e.nome }),
-      el('div', { class: 'exercicio-meta', text: e.series.length + (e.series.length === 1 ? ' série' : ' séries') + ' · ' + nomeEquip(e) }),
+      el('div', { class: 'exercicio-meta' }, [etiquetaEquip(e), ' ' + e.series.length + (e.series.length === 1 ? ' série' : ' séries')]),
       e.obs ? el('div', { class: 'exercicio-obs', text: e.obs }) : null,
       Configuracoes.videoExecucao((Dados.base(e.baseId) || {}).video),
       el('div', { class: 'ultimo-resultado' }, [
@@ -669,7 +674,7 @@ var Treinos = (function () {
       ]) : null,
       u && Dados.passouDaFaixa(e, u.reps) ? el('div', { class: 'aumentar-carga destaque' }, [UI.icone('progresso'),
         'Da última vez você passou de ' + Dados.faixaValida(e).max + ' repetições: ' + (semCarga(e) ? 'deixe o exercício mais difícil hoje.'
-          : 'aumente a carga hoje' + (e.equipamento === 'maquina' ? ' (próximo peso: ' + kg(proximoPeso(e)) + ').' : '.'))]) : null,
+          : 'aumente a carga hoje' + (Dados.passoDe(e.equipamento) ? ' (próximo peso: ' + kg(proximoPeso(e)) + ').' : '.'))]) : null,
       tabela,
       el('div', { class: 'registrar-serie' }, [
         el('div', { class: 'campos-linha' }, [

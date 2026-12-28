@@ -18,7 +18,7 @@ var Dados = (function () {
       exercicios: [],   // { id, nome, grupo: 'peito'|'costas'|'ombros'|'biceps'|'triceps'|'pernas', equipamento, obs,
                         //   video: { id (YouTube), url, inicio, fim (segundos do trecho da execução) }, arquivado, criadoEm }
       treinos: [],      // { id, nome, tipo: 'musculacao'|'corrida', ordem, arquivado, criadoEm,
-                        //   exercicios: [{ id, baseId, nome, equipamento: 'maquina'|'livre', carga, obs,
+                        //   exercicios: [{ id, baseId, nome, equipamento: 'livre'|'maquina'|'plate'|'corpo', carga, obs,
                         //                  series: [{ rotulo, pct, reps, descanso (segundos depois desta série) }] }] }
       // Treinos feitos. fim null = treino em andamento (continua em qualquer aparelho).
       registros: [],    // { id, treinoId, nomeTreino, tipo, data, inicio, fim, exercicios: [{ exercicioId, nome, carga, reps, concluidoEm }],
@@ -173,8 +173,13 @@ var Dados = (function () {
   // tcat: Treinamento de Tiro Continuado (obrigatório no serviço). Só marca que houve treino no dia.
   var TIPOS_TREINO = [['musculacao', 'Musculação'], ['corrida', 'Corrida'], ['tcat', 'TCAT (Tiro Continuado)']];
   var ROTULOS_SERIE = [['aquecimento', 'Aquecimento'], ['preparacao', 'Preparação'], ['valida', 'Válida']];
-  var EQUIPAMENTOS = [['livre', 'Peso livre'], ['maquina', 'Máquina'], ['corpo', 'Peso do corpo']]; // corpo: sem carga, só repetições
-  var PASSO_MAQUINA = 5; // nas máquinas o peso sobe de 5 em 5 kg
+  // corpo: sem carga, só repetições. plate: máquina de anilhas (Plate Load).
+  var EQUIPAMENTOS = [['livre', 'Peso livre'], ['maquina', 'Máquina'], ['plate', 'Plate Load'], ['corpo', 'Peso do corpo']];
+  var PASSO_MAQUINA = 5; // nas máquinas de pino o peso sobe de 5 em 5 kg
+  // De quanto em quanto a carga sobe (as séries são arredondadas para baixo nesse passo); sem passo: kg mais próximo.
+  var PASSOS = { maquina: PASSO_MAQUINA, plate: 2.5 };
+  function passoDe(equipamento) { return PASSOS[equipamento] || 0; }
+  function equipamentoValido(eq) { return EQUIPAMENTOS.some(function (x) { return x[0] === eq; }) ? eq : 'livre'; }
   // Padrão de cada tipo de série: % da carga, repetições e descanso depois dela. Ajustável em Configurações
   // (fica em db.padroesSerie); vale para exercícios novos, para "Usar padrão" e ao trocar o tipo de uma série.
   var PADRAO_SERIE = {
@@ -253,7 +258,7 @@ var Dados = (function () {
     if (b) { e.baseId = b.id; e.nome = b.nome; e.equipamento = b.equipamento; }
     else {
       e.nome = texto(campos.nome) || 'Exercício';
-      e.equipamento = campos.equipamento === 'maquina' || campos.equipamento === 'corpo' ? campos.equipamento : 'livre';
+      e.equipamento = equipamentoValido(campos.equipamento);
     }
     e.carga = e.equipamento === 'corpo' ? 0 : numero(campos.carga, 0, 1000, 0);
     delete e.descanso;
@@ -279,7 +284,8 @@ var Dados = (function () {
   function cargaDaSerie(carga, serie, equipamento) {
     if (equipamento === 'corpo') return 0;
     var v = (Number(carga) || 0) * (Number(serie.pct) || 0) / 100;
-    if (equipamento === 'maquina') return Math.floor(v / PASSO_MAQUINA + 1e-9) * PASSO_MAQUINA;
+    var passo = passoDe(equipamento);
+    if (passo) return Math.floor(v / passo + 1e-9) * passo;
     return Math.round(v);
   }
 
@@ -375,7 +381,7 @@ var Dados = (function () {
   }
   function novaBase(nome, grupo, equipamento) {
     var b = { id: novoId(), nome: texto(nome) || 'Exercício', grupo: GRUPOS.some(function (g) { return g[0] === grupo; }) ? grupo : adivinharGrupo(nome),
-      equipamento: equipamento === 'maquina' || equipamento === 'corpo' ? equipamento : 'livre', obs: '', arquivado: false, criadoEm: Date.now() };
+      equipamento: equipamentoValido(equipamento), obs: '', arquivado: false, criadoEm: Date.now() };
     db.exercicios.push(b);
     return b;
   }
@@ -384,7 +390,7 @@ var Dados = (function () {
     if (!b) b = novaBase(campos.nome, campos.grupo, campos.equipamento);
     b.nome = texto(campos.nome) || b.nome;
     if (GRUPOS.some(function (g) { return g[0] === campos.grupo; })) b.grupo = campos.grupo;
-    if (campos.equipamento) b.equipamento = campos.equipamento === 'maquina' || campos.equipamento === 'corpo' ? campos.equipamento : 'livre';
+    if (campos.equipamento) b.equipamento = equipamentoValido(campos.equipamento);
     b.obs = texto(campos.obs);
     if (campos.video !== undefined) {
       var vid = campos.video && idYoutube(campos.video.url);
@@ -1167,7 +1173,7 @@ var Dados = (function () {
     get db() { return db; },
     salvar: salvar, substituir: substituir, exportar: exportar, importar: importar, limpar: limpar, semDados: semDados, ehDoPrograma: ehDoPrograma,
     atualizarPerfil: atualizarPerfil, inicioProjeto: inicioProjeto, diaDoProjeto: diaDoProjeto, antesDoInicio: antesDoInicio,
-    TIPOS_TREINO: TIPOS_TREINO, ROTULOS_SERIE: ROTULOS_SERIE, seriesPadrao: seriesPadrao, padraoSerie: padraoSerie, salvarPadroesSerie: salvarPadroesSerie, restaurarPadroesSerie: restaurarPadroesSerie, faixaValida: faixaValida, passouDaFaixa: passouDaFaixa, EQUIPAMENTOS: EQUIPAMENTOS, PASSO_MAQUINA: PASSO_MAQUINA,
+    TIPOS_TREINO: TIPOS_TREINO, ROTULOS_SERIE: ROTULOS_SERIE, seriesPadrao: seriesPadrao, padraoSerie: padraoSerie, salvarPadroesSerie: salvarPadroesSerie, restaurarPadroesSerie: restaurarPadroesSerie, faixaValida: faixaValida, passouDaFaixa: passouDaFaixa, EQUIPAMENTOS: EQUIPAMENTOS, PASSO_MAQUINA: PASSO_MAQUINA, passoDe: passoDe,
     treino: treino, treinos: treinos, salvarTreino: salvarTreino, excluirTreino: excluirTreino, moverTreino: moverTreino,
     exercicio: exercicio, exercicios: exercicios, salvarExercicio: salvarExercicio, excluirExercicio: excluirExercicio, moverExercicio: moverExercicio,
     cargaDaSerie: cargaDaSerie,

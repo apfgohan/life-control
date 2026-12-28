@@ -142,7 +142,7 @@ var Configuracoes = (function () {
       UI.campo('Nome', nome),
       el('div', { class: 'campo' }, [el('span', { class: 'campo-rotulo', text: 'Grupamento' }), segmentado(Dados.GRUPOS, grupo, function (v) { grupo = v; })]),
       el('div', { class: 'campo' }, [el('span', { class: 'campo-rotulo', text: 'Equipamento' }), segmentado(Dados.EQUIPAMENTOS, equipamento, function (v) { equipamento = v; }),
-        el('span', { class: 'campo-ajuda', text: 'Máquina: cargas de ' + Dados.PASSO_MAQUINA + ' em ' + Dados.PASSO_MAQUINA + ' kg, arredondadas para baixo. Peso do corpo: só repetições.' })]),
+        el('span', { class: 'campo-ajuda', text: 'Máquina: cargas de ' + Dados.PASSO_MAQUINA + ' em ' + Dados.PASSO_MAQUINA + ' kg, arredondadas para baixo. Plate Load (máquina de anilhas): de 2,5 em 2,5 kg, arredondadas para baixo. Peso do corpo: só repetições.' })]),
       UI.campo('Observação', obs),
       el('div', { class: 'campo' }, [
         el('span', { class: 'campo-rotulo', text: 'Vídeo de execução' }),
