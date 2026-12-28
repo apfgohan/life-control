@@ -98,6 +98,27 @@ var App = (function () {
       aplicarMini(agora);
       try { localStorage.setItem(CHAVE_MINI, agora ? '1' : '0'); } catch (e) { /* preferência */ }
     });
+    // Modo escuro: lembrado neste aparelho (o index.html já aplica antes de desenhar a página).
+    var CHAVE_TEMA = 'life-control.tema';
+    function aplicarTema(escuro) {
+      if (escuro) document.documentElement.setAttribute('data-tema', 'escuro');
+      else document.documentElement.removeAttribute('data-tema');
+      var meta = document.querySelector('meta[name=theme-color]');
+      if (meta) meta.content = escuro ? '#0f141c' : '#eef1f6';
+      var b = document.getElementById('trocar-tema');
+      var texto = escuro ? 'Modo claro' : 'Modo escuro';
+      b.textContent = '';
+      b.title = texto;
+      b.setAttribute('aria-label', texto);
+      b.appendChild(UI.icone(escuro ? 'sol' : 'lua'));
+      b.appendChild(UI.el('span', { class: 'lateral-texto', text: texto }));
+    }
+    aplicarTema(document.documentElement.getAttribute('data-tema') === 'escuro');
+    document.getElementById('trocar-tema').addEventListener('click', function () {
+      var escuro = document.documentElement.getAttribute('data-tema') !== 'escuro';
+      aplicarTema(escuro);
+      try { localStorage.setItem(CHAVE_TEMA, escuro ? 'escuro' : 'claro'); } catch (e) { /* preferência */ }
+    });
     document.getElementById('abrir-menu').addEventListener('click', function () { document.body.classList.toggle('menu-aberto'); });
     document.getElementById('lateral-fundo').addEventListener('click', fecharMenu);
     render();
