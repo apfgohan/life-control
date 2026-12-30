@@ -1204,3 +1204,29 @@ html[data-tema="escuro"] .g-gluteos { background: #263012; border-color: #44561e
 /* Indicadores do Início com três itens */
 .cartao-indicadores.tres { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 @media (max-width: 760px) { .cartao-indicadores.tres { grid-template-columns: 1fr 1fr; } }
+/* Página do treino: um quadradinho por série à esquerda, último resultado e recorde à direita */
+.exercicio-cartao.cartao-alto { align-items: flex-start; }
+.exercicio-cartao.cartao-alto .exercicio-numero { margin-top: 2px; }
+.exercicio-corpo.corpo-series { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.linha-series { display: flex; align-items: flex-start; gap: 16px; }
+.series-quadros { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+.quadro-serie { --c-texto: var(--verde-texto); --c-forte: var(--verde); width: 92px; border-radius: 9px; background: var(--superficie-2); border: 1px solid var(--borda); border-top: 3px solid var(--c-forte); padding: 5px 8px 6px; display: flex; flex-direction: column; gap: 1px; text-align: left; }
+.quadro-serie.rot-aquecimento { --c-texto: var(--amarelo-texto); --c-forte: var(--amarelo); }
+.quadro-serie.rot-preparacao { --c-texto: var(--azul-escuro); --c-forte: var(--azul); }
+.quadro-serie .tipo { font-size: 10px; font-weight: 800; color: var(--c-texto); text-transform: uppercase; letter-spacing: .04em; white-space: nowrap; }
+.quadro-serie strong { font-size: 16px; font-weight: 800; line-height: 1.15; color: var(--texto); }
+.quadro-serie .reps { font-size: 11px; font-weight: 700; color: var(--texto-2); white-space: nowrap; }
+.quadro-serie .rir { align-self: flex-start; margin-top: 1px; padding: 0 6px; border-radius: 99px; background: var(--verde-claro); border: 1px solid var(--verde-borda); color: var(--verde-texto); font-size: 10px; font-weight: 800; white-space: nowrap; }
+.quadro-serie .desc { margin-top: auto; padding-top: 3px; border-top: 1px solid var(--borda); font-size: 10.5px; font-weight: 700; color: var(--texto-2); display: flex; align-items: center; gap: 3px; white-space: nowrap; }
+.quadro-serie .desc .icone { width: 11px; height: 11px; }
+.info-direita { flex-shrink: 0; width: 190px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; }
+.info-bloco { display: flex; flex-direction: column; align-items: flex-end; }
+.info-direita .rotulo { font-size: 10.5px; font-weight: 800; color: var(--texto-3); text-transform: uppercase; letter-spacing: .05em; }
+.info-direita .valor { font-size: 13.5px; font-weight: 700; color: var(--texto); }
+.info-direita .pr-linha { display: inline-flex; align-items: center; gap: 4px; font-size: 13.5px; font-weight: 800; color: var(--ouro); }
+.info-direita .pr-linha .icone { width: 14px; height: 14px; }
+@media (max-width: 760px) {
+  .linha-series { flex-direction: column-reverse; gap: 8px; }
+  .info-direita { width: auto; flex-direction: row; gap: 16px; align-items: flex-start; text-align: left; }
+  .info-bloco { align-items: flex-start; }
+}

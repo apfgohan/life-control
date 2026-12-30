@@ -461,12 +461,17 @@ var Treinos = (function () {
       raiz.appendChild(el('div', { class: 'lista-exercicios' }, exs.map(function (e, i) {
         var u = Dados.ultimoResultado(e.id), pr = e.baseId ? Dados.prDaBase(e.baseId) : null, b = Dados.base(e.baseId);
         var areaVideo = el('div', { class: 'exercicio-video', hidden: true });
-        var cartao = el('div', { class: 'exercicio-cartao' }, [
+        var cartao = el('div', { class: 'exercicio-cartao cartao-alto' }, [
           el('span', { class: 'exercicio-numero', text: i + 1 }),
-          el('button', { type: 'button', class: 'exercicio-corpo', title: 'Editar', onclick: function () { editarExercicio(t.id, e.id); } }, [
+          el('button', { type: 'button', class: 'exercicio-corpo corpo-series', title: 'Editar', onclick: function () { editarExercicio(t.id, e.id); } }, [
             nomeComEquip(e),
-            el('span', { class: 'exercicio-meta', text: metaExercicio(e) + ' · último: ' + textoUltimo(u) + (pr ? ' · PR: ' + resultado(pr.carga, pr.reps, pr.semCarga) : '') }),
-            el('span', { class: 'exercicio-series', text: resumoSeries(e) })
+            el('div', { class: 'linha-series' }, [
+              quadrosSeries(e),
+              el('div', { class: 'info-direita' }, [
+                el('div', { class: 'info-bloco' }, [el('span', { class: 'rotulo', text: 'Último' }), el('span', { class: 'valor', text: textoUltimo(u) })]),
+                el('div', { class: 'info-bloco' }, [el('span', { class: 'rotulo', text: 'Recorde' }), pr ? el('span', { class: 'pr-linha' }, [UI.icone('trofeu'), resultado(pr.carga, pr.reps, pr.semCarga)]) : el('span', { class: 'valor', text: '—' })])
+              ])
+            ])
           ]),
           el('div', { class: 'treino-cartao-acoes' }, [
             b && b.video ? el('button', { type: 'button', class: 'btn-icone btn-video', title: 'Ver a execução', onclick: function () {
@@ -482,6 +487,25 @@ var Treinos = (function () {
       })));
       raiz.appendChild(el('button', { type: 'button', class: 'btn-adicionar-linha', onclick: function () { editarExercicio(t.id); } }, '+ Adicionar exercício'));
     }
+  }
+
+  // Página do treino: um quadradinho por série, na ordem (tipo, carga, repetições, descanso depois dela).
+  // Séries do mesmo tipo são numeradas; as válidas levam RIR 2-0 (repetições em reserva).
+  var CURTO = { aquecimento: 'Aquec.', preparacao: 'Prep.', valida: 'Válida' };
+  function quadrosSeries(e) {
+    var cont = {};
+    return el('div', { class: 'series-quadros' }, e.series.map(function (s, j) {
+      cont[s.rotulo] = (cont[s.rotulo] || 0) + 1;
+      var doTipo = e.series.filter(function (x) { return x.rotulo === s.rotulo; }).length;
+      var ultima = j === e.series.length - 1;
+      return el('div', { class: 'quadro-serie rot-' + (CURTO[s.rotulo] ? s.rotulo : 'valida') }, [
+        el('span', { class: 'tipo', text: (CURTO[s.rotulo] || nomeRotulo(s.rotulo)) + (doTipo > 1 ? ' ' + cont[s.rotulo] : '') + (!semCarga(e) && s.pct !== 100 ? ' · ' + s.pct + '%' : '') }),
+        el('strong', { text: semCarga(e) ? (s.reps || '—') + ' reps' : kg(Dados.cargaDaSerie(e.carga, s, e.equipamento)) }),
+        !semCarga(e) ? el('span', { class: 'reps', text: s.reps ? s.reps + ' reps' : '' }) : null,
+        s.rotulo === 'valida' ? el('span', { class: 'rir', text: 'RIR 2-0' }) : null,
+        el('span', { class: 'desc' }, [UI.icone('relogio'), ultima ? 'última' : s.descanso ? UI.fmtTempo(s.descanso) : 'sem descanso'])
+      ]);
+    }));
   }
 
   function render(raiz, partes) {
