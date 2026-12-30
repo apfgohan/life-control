@@ -1171,3 +1171,13 @@ html[data-tema="escuro"] .g-abdomen { background: var(--teal-claro); border-colo
   .lateral-mini .btn-tema .lateral-texto { display: none; }
 }
 html[data-tema="escuro"] .faixa-corpo .faixa-titulo { background: #157a6f; }
+
+/* Grupos da perna (o antigo "Pernas" foi dividido em quatro) */
+.g-quadriceps { background: #fff4d1; border-color: #f0d78a; color: #7a5600; }
+.g-posteriores { background: #fde3e3; border-color: #f3b9b9; color: #9b2c2c; }
+.g-adutores { background: #eceff4; border-color: #c6cdd8; color: #4a5263; }
+.g-panturrilha { background: #f3e7dc; border-color: #dcc2a8; color: #6b4423; }
+html[data-tema="escuro"] .g-quadriceps { background: var(--amarelo-claro); border-color: var(--amarelo-borda); color: var(--amarelo-texto); }
+html[data-tema="escuro"] .g-posteriores { background: var(--vermelho-claro); border-color: var(--vermelho-borda); color: #f3a5a5; }
+html[data-tema="escuro"] .g-adutores { background: var(--superficie-3); border-color: var(--borda-forte); color: var(--texto-2); }
+html[data-tema="escuro"] .g-panturrilha { background: #33261a; border-color: #5a4330; color: #e0b98f; }

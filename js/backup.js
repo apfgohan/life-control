@@ -14,11 +14,23 @@ var Backup = (function () {
   function exportar() {
     var ids = [];
     Dados.db.medidas.forEach(function (m) { Object.keys(m.fotos || {}).forEach(function (k) { if (m.fotos[k]) ids.push(m.fotos[k]); }); });
-    Fotos.exportarTodas(ids).then(function (fotos) {
-      var dados = JSON.parse(Dados.exportar());
+    var dados = JSON.parse(Dados.exportar()); // copiado já, antes das fotos: o "Recomeçar" apaga os dados logo depois
+    return Fotos.exportarTodas(ids).then(function (fotos) {
       dados.fotos = fotos;
       baixar(JSON.stringify(dados, null, 2));
     });
+  }
+
+  function recomecar() {
+    UI.confirmar('Recomeçar o projeto em ' + UI.fmtData(Dados.INICIO_PADRAO) + '? O histórico, as cargas, os registros do corpo, as metas e os lembretes são apagados (um backup é baixado antes). Os treinos montados e a biblioteca de exercícios ficam.', function () {
+      // Primeiro o backup (com as fotos); só depois apaga.
+      exportar().then(function () {
+        var fotos = Dados.recomecar(Dados.INICIO_PADRAO);
+        fotos.forEach(function (id) { Fotos.remover(id); });
+        App.atualizar();
+        UI.aviso('Projeto recomeçado: começa em ' + UI.fmtData(Dados.INICIO_PADRAO));
+      }, function (e) { alert('O backup falhou, nada foi apagado: ' + e.message); });
+    }, 'Recomeçar');
   }
 
   function importar(arquivo) {
@@ -64,6 +76,11 @@ var Backup = (function () {
         el('p', { text: 'Restaura um backup exportado antes. Substitui os dados atuais.' }),
         UI.botao('Escolher arquivo…', function () { entrada.click(); }, 'btn-contorno'),
         entrada
+      ]),
+      el('div', { class: 'opcao-backup' }, [
+        el('h2', { class: 'secao-titulo', text: 'Recomeçar o projeto' }),
+        el('p', { text: 'Apaga o histórico (treinos feitos, cargas, registros do corpo e fotos, metas e lembretes), zerando XP e patente, e marca o início em ' + UI.fmtData(Dados.INICIO_PADRAO) + '. Mantém os treinos montados, a biblioteca de exercícios e o perfil. Antes, baixa um backup.' }),
+        UI.botao('Recomeçar o projeto', recomecar, 'btn-perigo')
       ]),
       el('div', { class: 'opcao-backup' }, [
         el('h2', { class: 'secao-titulo', text: 'Apagar tudo' }),

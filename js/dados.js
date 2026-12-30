@@ -127,6 +127,19 @@ var Dados = (function () {
     salvar();
   }
   function limpar() { db = vazio(); salvar(); }
+  // Recomeçar o projeto: apaga o histórico (treinos feitos, cargas, registros do corpo e fotos, metas, lembretes,
+  // alimentação) e mantém os treinos montados, a biblioteca de exercícios, o perfil e o plano alimentar.
+  // XP e patente saem do histórico, então zeram junto. Devolve os ids das fotos, para apagá-las também.
+  function recomecar(inicio) {
+    var fotos = [];
+    db.medidas.forEach(function (m) { Object.keys(m.fotos || {}).forEach(function (k) { if (m.fotos[k]) fotos.push(m.fotos[k]); }); });
+    db.registros = []; db.medidas = []; db.habitos = []; db.metas = []; db.lembretes = []; db.alimentacao = {};
+    db.treinos.forEach(function (t) { t.exercicios.forEach(function (e) { e.carga = 0; }); });
+    db.perfil.inicio = inicio;
+    try { ['life-control.patente-vista', 'life-control.mes-visto'].forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { /* preferência */ }
+    salvar();
+    return fotos;
+  }
   // Sem nada guardado (para a sincronização: dados vazios nunca vencem dados preenchidos).
   // Conta também os lançamentos antigos do financeiro, para dados antigos nunca serem tratados como vazios.
   function semDados(d) {
@@ -154,7 +167,7 @@ var Dados = (function () {
 
   // ---------- Perfil ----------
   // Início do projeto (quando a rotina começou a valer); muda em Configurações.
-  var INICIO_PADRAO = '2026-11-16';
+  var INICIO_PADRAO = '2027-01-04';   // primeira segunda-feira de janeiro de 2027: o começo do projeto de verdade
   function inicioProjeto() { return db.perfil.inicio || INICIO_PADRAO; }
   // Dia do projeto: 1 no dia do início. Antes dele, negativo/zero (quantos dias faltam).
   function diaDoProjeto(hoje) { return UI.diasEntre(inicioProjeto(), hoje || UI.hoje()) + 1; }
@@ -290,12 +303,18 @@ var Dados = (function () {
   }
 
   // ---------- Biblioteca de exercícios e recordes (PR) ----------
-  var GRUPOS = [['peito', 'Peito'], ['costas', 'Costas'], ['ombros', 'Ombros'], ['biceps', 'Bíceps'], ['triceps', 'Tríceps'], ['pernas', 'Pernas'], ['abdomen', 'Abdômen']];
+  // A perna é dividida em quatro grupos (glúteos contam em posteriores). O antigo 'pernas' passa para um deles pelo nome.
+  var GRUPOS = [['peito', 'Peito'], ['costas', 'Costas'], ['ombros', 'Ombros'], ['biceps', 'Bíceps'], ['triceps', 'Tríceps'],
+    ['quadriceps', 'Quadríceps'], ['posteriores', 'Posteriores'], ['adutores', 'Adutores'], ['panturrilha', 'Panturrilha'], ['abdomen', 'Abdômen']];
+  var GRUPOS_PERNA = ['quadriceps', 'posteriores', 'adutores', 'panturrilha'];
   function semAcento(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(); }
   // Para os exercícios que já existiam: um palpite do grupamento pelo nome (dá para trocar em Configurações).
   function adivinharGrupo(nome) {
     var n = semAcento(nome);
-    if (/agach|squat|leg|stiff|panturr|gemeo|extensora|flexora|afundo|passada|lunge|bulgar|hack|glute|abdutor|adutor|coxa|terra|elevacao pelvica|hip thrust|cadeira|mesa flex/.test(n)) return 'pernas';
+    if (/panturr|gemeo|calf|soleo/.test(n)) return 'panturrilha';
+    if (/adutor/.test(n) && !/abdutor/.test(n)) return 'adutores';
+    if (/stiff|flexora|mesa flex|leg curl|terra|glute|elevacao pelvica|hip thrust|abdutor|posterior|good morning|nordic/.test(n)) return 'posteriores';
+    if (/agach|squat|leg|extensora|afundo|passada|lunge|bulgar|hack|coxa|cadeira|sissy/.test(n)) return 'quadriceps';
     if (/abdom|abdominal|prancha|plank|crunch|infra|supra|obliquo|roda abdominal|elevacao de pernas|canivete/.test(n)) return 'abdomen';
     if (/tricep|frances|testa|coice|mergulho|paralela|pulley corda|extensao de cotovelo|kickback/.test(n)) return 'triceps';
     if (/rosca|bicep|martelo|antebraco|scott|curl|punho/.test(n)) return 'biceps';
@@ -310,7 +329,7 @@ var Dados = (function () {
     if (grupoValido(b.grupo)) return false;
     var palpite = adivinharGrupo(b.nome);
     if (b.grupo === 'bracos' && palpite !== 'triceps') palpite = 'biceps';
-    if (b.grupo === 'torso' && (palpite === 'biceps' || palpite === 'triceps' || palpite === 'pernas')) palpite = 'peito';
+    if (b.grupo === 'torso' && (palpite === 'biceps' || palpite === 'triceps' || GRUPOS_PERNA.indexOf(palpite) >= 0)) palpite = 'peito';
     b.grupo = palpite;
     return true;
   }
@@ -1171,7 +1190,7 @@ var Dados = (function () {
 
   return {
     get db() { return db; },
-    salvar: salvar, substituir: substituir, exportar: exportar, importar: importar, limpar: limpar, semDados: semDados, ehDoPrograma: ehDoPrograma,
+    salvar: salvar, substituir: substituir, exportar: exportar, importar: importar, limpar: limpar, recomecar: recomecar, INICIO_PADRAO: INICIO_PADRAO, semDados: semDados, ehDoPrograma: ehDoPrograma,
     atualizarPerfil: atualizarPerfil, inicioProjeto: inicioProjeto, diaDoProjeto: diaDoProjeto, antesDoInicio: antesDoInicio,
     TIPOS_TREINO: TIPOS_TREINO, ROTULOS_SERIE: ROTULOS_SERIE, seriesPadrao: seriesPadrao, padraoSerie: padraoSerie, salvarPadroesSerie: salvarPadroesSerie, restaurarPadroesSerie: restaurarPadroesSerie, faixaValida: faixaValida, passouDaFaixa: passouDaFaixa, EQUIPAMENTOS: EQUIPAMENTOS, PASSO_MAQUINA: PASSO_MAQUINA, passoDe: passoDe,
     treino: treino, treinos: treinos, salvarTreino: salvarTreino, excluirTreino: excluirTreino, moverTreino: moverTreino,
