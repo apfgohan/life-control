@@ -80,7 +80,6 @@ var Configuracoes = (function () {
   }
 
   // ---------- Exercícios (biblioteca por grupamento) ----------
-  var grupoAtual = 'todos';
   function kg(v) { return (Number(v) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' kg'; }
   function textoPR(pr) { return !pr ? 'sem registro' : pr.semCarga ? pr.reps + ' reps' : kg(pr.carga) + ' × ' + pr.reps; }
   function nomeGrupo(g) { var x = Dados.GRUPOS.filter(function (y) { return y[0] === g; })[0]; return x ? x[1] : ''; }
@@ -93,6 +92,23 @@ var Configuracoes = (function () {
       } });
     });
     return el('div', { class: 'segmentado' }, botoes);
+  }
+
+  // Escolha do grupamento: uma linha para os membros superiores e outra para os inferiores (uma escolha só).
+  function seletorGrupo(atual, aoEscolher) {
+    var botoes = [];
+    var linhas = Dados.MEMBROS.map(function (m) {
+      return el('div', { class: 'filtro-linha' }, [el('span', { class: 'filtro-rotulo', text: m[0] === 'superiores' ? 'Superiores' : 'Inferiores' }),
+        el('div', { class: 'segmentado' }, m[2].map(function (g) {
+          var b = el('button', { type: 'button', class: g[0] === atual ? 'ativo' : '', text: g[1], onclick: function () {
+            botoes.forEach(function (x) { x.classList.toggle('ativo', x === b); });
+            aoEscolher(g[0]);
+          } });
+          botoes.push(b);
+          return b;
+        }))]);
+    });
+    return el('div', { class: 'filtros-dois' }, linhas);
   }
 
   // Cadastro de um exercício da biblioteca. aoSalvar(b) é chamado depois de salvar (usado pelo editor de treino).
@@ -140,7 +156,7 @@ var Configuracoes = (function () {
 
     UI.modal(b ? 'Editar exercício' : 'Novo exercício', [
       UI.campo('Nome', nome),
-      el('div', { class: 'campo' }, [el('span', { class: 'campo-rotulo', text: 'Grupamento' }), segmentado(Dados.GRUPOS, grupo, function (v) { grupo = v; })]),
+      el('div', { class: 'campo' }, [el('span', { class: 'campo-rotulo', text: 'Grupamento' }), seletorGrupo(grupo, function (v) { grupo = v; })]),
       el('div', { class: 'campo' }, [el('span', { class: 'campo-rotulo', text: 'Equipamento' }), segmentado(Dados.EQUIPAMENTOS, equipamento, function (v) { equipamento = v; }),
         el('span', { class: 'campo-ajuda', text: 'Máquina: cargas de ' + Dados.PASSO_MAQUINA + ' em ' + Dados.PASSO_MAQUINA + ' kg, arredondadas para baixo. Plate Load (máquina de anilhas): de 2,5 em 2,5 kg, arredondadas para baixo. Peso do corpo: só repetições.' })]),
       UI.campo('Observação', obs),
@@ -195,13 +211,13 @@ var Configuracoes = (function () {
     });
   }
 
+  // Grupamentos abertos ou fechados na biblioteca (lembrado neste aparelho).
+  var CHAVE_ABERTOS = 'life-control.biblioteca-abertos';
+  function gruposAbertos() { try { return JSON.parse(localStorage.getItem(CHAVE_ABERTOS)) || {}; } catch (e) { return {}; } }
+  function guardarAbertos(a) { try { localStorage.setItem(CHAVE_ABERTOS, JSON.stringify(a)); } catch (e) { /* preferência */ } }
+
   function painelExercicios() {
     var todos = Dados.biblioteca();
-    var lista = todos.filter(function (b) { return grupoAtual === 'todos' || b.grupo === grupoAtual; });
-    var filtros = el('div', { class: 'segmentado' }, [['todos', 'Todos']].concat(Dados.GRUPOS).map(function (g) {
-      var n = todos.filter(function (b) { return g[0] === 'todos' || b.grupo === g[0]; }).length;
-      return el('button', { type: 'button', class: grupoAtual === g[0] ? 'ativo' : '', onclick: function () { grupoAtual = g[0]; App.atualizar(); } }, [g[1], n ? el('span', { class: 'secao-contagem', text: n }) : null]);
-    }));
     function linha(b, i, doGrupo) {
       var pr = Dados.prDaBase(b.id), usado = Dados.treinosComBase(b.id);
       return el('div', { class: 'biblioteca-linha' }, [
@@ -230,19 +246,29 @@ var Configuracoes = (function () {
 
 
 
-    var corpo;
-    if (!lista.length) corpo = el('p', { class: 'modal-desc', text: todos.length ? 'Nenhum exercício neste grupamento.' : 'Cadastre os exercícios uma vez (por grupamento) e escolha-os ao montar os treinos.' });
-    else if (grupoAtual === 'todos') corpo = el('div', { class: 'biblioteca-grupos' }, Dados.GRUPOS.map(function (g) {
-      var doGrupo = lista.filter(function (b) { return b.grupo === g[0]; });
-      return doGrupo.length ? el('div', { class: 'biblioteca-grupo' }, [el('div', { class: 'habitos-grupo-titulo', text: g[1] }), el('div', { class: 'lista-biblioteca' }, doGrupo.map(function (b, i) { return linha(b, i, doGrupo); }))]) : null;
-    }));
-    else corpo = el('div', { class: 'lista-biblioteca' }, lista.map(function (b, i) { return linha(b, i, lista); }));
+    // Duas colunas fixas (membros superiores e inferiores); cada grupamento abre e fecha, e o estado fica lembrado.
+    var abertos = gruposAbertos();
+    function grupoCaixa(g) {
+      var doGrupo = todos.filter(function (b) { return b.grupo === g[0]; });
+      var caixa = el('details', { class: 'grupo-aberto' + (doGrupo.length ? '' : ' grupo-vazio') }, [
+        el('summary', null, [el('span', null, [g[1], ' ', el('span', { class: 'secao-contagem', text: doGrupo.length })]),
+          el('button', { type: 'button', class: 'btn-icone', title: 'Novo exercício em ' + g[1], 'aria-label': 'Novo exercício em ' + g[1], onclick: function (ev) { ev.preventDefault(); editarExercicio(null, g[0]); } }, UI.icone('mais'))]),
+        doGrupo.length ? el('div', { class: 'lista-biblioteca' }, doGrupo.map(function (b, i) { return linha(b, i, doGrupo); }))
+          : el('p', { class: 'campo-ajuda grupo-vazio-texto', text: 'Nenhum exercício ainda.' })
+      ]);
+      caixa.open = abertos[g[0]] !== undefined ? abertos[g[0]] : doGrupo.length > 0;
+      caixa.addEventListener('toggle', function () { abertos[g[0]] = caixa.open; guardarAbertos(abertos); });
+      return caixa;
+    }
+    var corpo = todos.length ? el('div', { class: 'colunas-membros' }, Dados.MEMBROS.map(function (m) {
+      var n = todos.filter(function (b) { return m[2].some(function (g) { return g[0] === b.grupo; }); }).length;
+      return el('div', null, [el('div', { class: 'faixa-membro' }, [m[1], el('span', { class: 'secao-contagem', text: n })])].concat(m[2].map(grupoCaixa)));
+    })) : el('p', { class: 'modal-desc', text: 'Cadastre os exercícios uma vez (por grupamento) e escolha-os ao montar os treinos.' });
     return el('section', { class: 'painel' }, [
       el('div', { class: 'painel-lado-topo' }, [
         el('h2', { class: 'secao-titulo' }, ['Exercícios', todos.length ? el('span', { class: 'secao-contagem', text: todos.length }) : null]),
-        UI.botao('Novo exercício', function () { editarExercicio(null, grupoAtual); }, 'btn-primario btn-mini', 'mais')
+        UI.botao('Novo exercício', function () { editarExercicio(null); }, 'btn-primario btn-mini', 'mais')
       ]),
-      todos.length ? filtros : null,
       corpo
     ]);
   }

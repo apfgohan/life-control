@@ -303,17 +303,22 @@ var Dados = (function () {
   }
 
   // ---------- Biblioteca de exercícios e recordes (PR) ----------
-  // A perna é dividida em quatro grupos (glúteos contam em posteriores). O antigo 'pernas' passa para um deles pelo nome.
-  var GRUPOS = [['peito', 'Peito'], ['costas', 'Costas'], ['ombros', 'Ombros'], ['biceps', 'Bíceps'], ['triceps', 'Tríceps'],
-    ['quadriceps', 'Quadríceps'], ['posteriores', 'Posteriores'], ['adutores', 'Adutores'], ['panturrilha', 'Panturrilha'], ['abdomen', 'Abdômen']];
-  var GRUPOS_PERNA = ['quadriceps', 'posteriores', 'adutores', 'panturrilha'];
+  // Grupamentos divididos em membros superiores e inferiores. O antigo 'pernas' passa para um dos grupos da perna pelo nome.
+  var MEMBROS = [
+    ['superiores', 'Membros superiores', [['peito', 'Peito'], ['costas', 'Costas'], ['ombros', 'Ombros'], ['biceps', 'Bíceps'], ['triceps', 'Tríceps'], ['abdomen', 'Abdômen']]],
+    ['inferiores', 'Membros inferiores', [['quadriceps', 'Quadríceps'], ['posteriores', 'Posteriores'], ['gluteos', 'Glúteos'], ['adutores', 'Adutores'], ['panturrilha', 'Panturrilha']]]
+  ];
+  var GRUPOS = MEMBROS[0][2].concat(MEMBROS[1][2]);
+  var GRUPOS_PERNA = MEMBROS[1][2].map(function (g) { return g[0]; });
+  var RE_GLUTEO = /glute|elevacao pelvica|hip thrust|abdutor|coice na polia|coice no cabo/;
   function semAcento(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').trim(); }
   // Para os exercícios que já existiam: um palpite do grupamento pelo nome (dá para trocar em Configurações).
   function adivinharGrupo(nome) {
     var n = semAcento(nome);
     if (/panturr|gemeo|calf|soleo/.test(n)) return 'panturrilha';
     if (/adutor/.test(n) && !/abdutor/.test(n)) return 'adutores';
-    if (/stiff|flexora|mesa flex|leg curl|terra|glute|elevacao pelvica|hip thrust|abdutor|posterior|good morning|nordic/.test(n)) return 'posteriores';
+    if (RE_GLUTEO.test(n)) return 'gluteos';
+    if (/stiff|flexora|mesa flex|leg curl|terra|posterior|good morning|nordic/.test(n)) return 'posteriores';
     if (/agach|squat|leg|extensora|afundo|passada|lunge|bulgar|hack|coxa|cadeira|sissy/.test(n)) return 'quadriceps';
     if (/abdom|abdominal|prancha|plank|crunch|infra|supra|obliquo|roda abdominal|elevacao de pernas|canivete/.test(n)) return 'abdomen';
     if (/tricep|frances|testa|coice|mergulho|paralela|pulley corda|extensao de cotovelo|kickback/.test(n)) return 'triceps';
@@ -450,6 +455,12 @@ var Dados = (function () {
   function migrarBiblioteca() {
     var mudou = false;
     db.exercicios.forEach(function (b) { if (migrarGrupo(b)) mudou = true; });
+    // Uma vez só: quando o grupo Glúteos foi criado, os exercícios de glúteo que estavam em Posteriores passam para ele.
+    if (!db.gruposComGluteos) {
+      db.exercicios.forEach(function (b) { if (b.grupo === 'posteriores' && RE_GLUTEO.test(semAcento(b.nome))) b.grupo = 'gluteos'; });
+      db.gruposComGluteos = true;
+      mudou = true;
+    }
     function porNome(nome, equipamento) {
       var n = semAcento(nome);
       return db.exercicios.filter(function (b) { return semAcento(b.nome) === n; })[0] || (mudou = true, novaBase(nome, null, equipamento));
@@ -1214,7 +1225,7 @@ var Dados = (function () {
     cumprimentoNaSemana: cumprimentoNaSemana, habito: habito, habitos: habitos, salvarHabito: salvarHabito, excluirHabito: excluirHabito,
     marcarHabito: marcarHabito, habitoValeNoDia: habitoValeNoDia, progressoHabito: progressoHabito, sequenciaHabito: sequenciaHabito,
     xpDosHabitos: xpDosHabitos, diaDaSemana: diaDaSemana,
-    GRUPOS: GRUPOS, tempoEstimado: tempoEstimado, seriesValidasPorGrupo: seriesValidasPorGrupo, idYoutube: idYoutube, tempoDoLink: tempoDoLink, base: base, biblioteca: biblioteca, salvarBase: salvarBase, excluirBase: excluirBase, moverBase: moverBase, treinosComBase: treinosComBase,
+    GRUPOS: GRUPOS, MEMBROS: MEMBROS, tempoEstimado: tempoEstimado, seriesValidasPorGrupo: seriesValidasPorGrupo, idYoutube: idYoutube, tempoDoLink: tempoDoLink, base: base, biblioteca: biblioteca, salvarBase: salvarBase, excluirBase: excluirBase, moverBase: moverBase, treinosComBase: treinosComBase,
     baseDoExercicio: baseDoExercicio, resultadosDaBase: resultadosDaBase, prDaBase: prDaBase, progressoMetaPR: progressoMetaPR,
     progressoMetaCorrida: progressoMetaCorrida, CAMPOS_MEDIDA: CAMPOS_MEDIDA, campoMedida: campoMedida, ultimaMedida: ultimaMedida, progressoMetaMedida: progressoMetaMedida, metasRecemBatidas: metasRecemBatidas,
     FAIXAS_MES: FAIXAS_MES, faixaDoPct: faixaDoPct, resumoDoMes: resumoDoMes
