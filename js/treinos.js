@@ -329,17 +329,21 @@ var Treinos = (function () {
       });
       selBase.appendChild(el('option', { value: '__novo', text: '+ Cadastrar novo exercício…' }));
     }
+    // Carga sugerida para um exercício da biblioteca: a que ele já tem em outro treino; senão, a do último registro dele.
+    function cargaSugerida(bId) {
+      var v = 0;
+      Dados.treinos().forEach(function (x) { x.exercicios.forEach(function (y) { if (!v && y.id !== exId && y.baseId === bId && y.carga) v = y.carga; }); });
+      if (!v) Dados.historico().some(function (r) { var x = r.exercicios.filter(function (z) { return z.baseId === bId && z.carga; })[0]; if (x) v = x.carga; return !!x; });
+      return v;
+    }
     function escolher(id) {
-      var b = Dados.base(id);
+      var b = Dados.base(id), trocou = !!b && b.id !== baseId;
       baseId = b ? b.id : null;
       if (b) {
         equipamento = b.equipamento;
-        // Mesma carga que o exercício já tem em outro treino.
-        if (!carga.value.trim()) {
-          var outro = null;
-          Dados.treinos().forEach(function (x) { x.exercicios.forEach(function (y) { if (y.baseId === b.id && y.carga && !outro) outro = y; }); });
-          if (outro) carga.value = String(outro.carga).replace('.', ',');
-        }
+        // Trocou de exercício: a carga do anterior não vale para o novo.
+        // Voltando para o exercício original, volta a carga dele.
+        if (trocou) { var v = e && b.id === e.baseId ? e.carga : cargaSugerida(b.id); carga.value = v ? String(v).replace('.', ',') : ''; }
       }
       var pr = b ? Dados.prDaBase(b.id) : null;
       ajudaEquip.textContent = b ? textoEquip() + (pr ? ' · PR: ' + Configuracoes.textoPR(pr) : '') : '';

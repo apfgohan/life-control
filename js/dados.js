@@ -595,7 +595,8 @@ var Dados = (function () {
   function ultimoResultado(exId) {
     var h = historico(), b = baseDoExercicio(exId);
     for (var i = 0; i < h.length; i++) {
-      var x = h[i].exercicios.filter(function (e) { return e.exercicioId === exId || (b && e.baseId === b); })[0];
+      // Pelo exercício da biblioteca: se o exercício do treino foi trocado por outro, os registros do antigo não contam.
+      var x = h[i].exercicios.filter(function (e) { return b && e.baseId ? e.baseId === b : e.exercicioId === exId; })[0];
       if (x) return { carga: x.carga, reps: x.reps, semCarga: !!x.semCarga, data: h[i].data };
     }
     return null;
