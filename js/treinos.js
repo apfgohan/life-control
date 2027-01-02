@@ -227,9 +227,10 @@ var Treinos = (function () {
         el('span', { class: 'treino-cartao-nome' }, [t.nome, seloTempo(t), feitoNaSemana(t) ? el('span', { class: 'selo-feito', text: '✓ Feito na semana' }) : null]),
         el('span', { class: 'treino-cartao-meta', text: (t.tipo === 'corrida' ? 'Corrida' : t.tipo === 'tcat' ? 'TCAT · marca o treino do dia' : t.exercicios.length + (t.exercicios.length === 1 ? ' exercício' : ' exercícios'))
           + ' · ' + (ultimo ? 'último em ' + UI.fmtDiaMes(ultimo.data) + (t.tipo === 'tcat' ? '' : t.tipo === 'corrida' && ultimo.corrida && ultimo.corrida.km ? ' (' + km(ultimo.corrida.km) + ')' : ' (' + duracaoCurta(Dados.duracaoSeg(ultimo)) + ')') : 'ainda não feito') }),
-        etiquetasGrupos(t),
-        letrasDias(t)
+        etiquetasGrupos(t)
       ]),
+      // Dias da semana: tocar nas letras abre a escolha dos dias.
+      el('button', { type: 'button', class: 'dias-botao', title: 'Escolher os dias da semana deste treino', onclick: function () { editarTreino(t.id); } }, [letrasDias(t), el('span', { class: 'dias-botao-texto', text: (t.dias || []).length ? 'mudar dias' : 'escolher dias' })]),
       el('div', { class: 'treino-cartao-acoes' }, [
         el('button', { type: 'button', class: 'btn-icone', title: 'Subir na ordem', 'aria-label': 'Subir ' + t.nome, disabled: primeiro, onclick: function () { Dados.moverTreino(t.id, -1); App.atualizar(); } }, UI.icone('subir')),
         el('button', { type: 'button', class: 'btn-icone', title: 'Descer na ordem', 'aria-label': 'Descer ' + t.nome, disabled: ultimoDaLista, onclick: function () { Dados.moverTreino(t.id, 1); App.atualizar(); } }, UI.icone('descer')),
@@ -503,7 +504,7 @@ var Treinos = (function () {
         etiquetasGrupos(t)
       ]),
       el('div', { class: 'pagina-acoes' }, [
-        UI.botao('Renomear', function () { editarTreino(t.id); }, 'btn-secundario'),
+        UI.botao('Nome e dias', function () { editarTreino(t.id); }, 'btn-secundario'),
         UI.botao('Iniciar treino', function () { iniciar(t.id); }, 'btn-primario', 'play')
       ])
     ]));

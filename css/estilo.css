@@ -1270,3 +1270,8 @@ html[data-tema="escuro"] .g-gluteos { background: #263012; border-color: #44561e
 .pilula-botao { cursor: pointer; border: 1px solid var(--borda); }
 @media (max-width: 1100px) { .agenda { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 700px) { .agenda { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.treino-cartao { flex-wrap: wrap; }
+.dias-botao { order: 3; flex-basis: 100%; display: flex; align-items: center; gap: 10px; padding: 4px 0 0; background: none; border: 0; cursor: pointer; text-align: left; }
+.dias-botao .dias-letras { margin-top: 0; }
+.dias-botao-texto { font-size: 12px; font-weight: 700; color: var(--azul-escuro); }
+.dias-botao:hover .dias-botao-texto { text-decoration: underline; }
