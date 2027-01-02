@@ -62,6 +62,7 @@ var Dados = (function () {
     d.habitos.forEach(normalizarHabito);
     d.treinos.forEach(function (t) {
       if (!Array.isArray(t.exercicios)) t.exercicios = [];
+      if (!Array.isArray(t.dias)) t.dias = [];
       t.exercicios.forEach(function (e) {
         if (!Array.isArray(e.series)) e.series = [];
         if (!e.equipamento) e.equipamento = 'livre';
@@ -239,9 +240,14 @@ var Dados = (function () {
     t.nome = texto(campos.nome) || 'Treino';
     if (campos.tipo) t.tipo = campos.tipo === 'corrida' || campos.tipo === 'tcat' ? campos.tipo : 'musculacao';
     if (!t.tipo) t.tipo = 'musculacao';
+    // Dias da semana do treino (0 = segunda … 6 = domingo). Um treino pode ficar em mais de um dia, ou em nenhum.
+    if (Array.isArray(campos.dias)) t.dias = campos.dias.map(Number).filter(function (d, i, a) { return d >= 0 && d <= 6 && a.indexOf(d) === i; }).sort();
+    if (!Array.isArray(t.dias)) t.dias = [];
     salvar();
     return t;
   }
+  // Treinos marcados para um dia da semana (0 = segunda).
+  function treinosDoDia(d) { return treinos().filter(function (t) { return (t.dias || []).indexOf(d) >= 0; }); }
   // Treino que já foi feito é arquivado (some das listas, o histórico continua); nunca feito, é excluído.
   function excluirTreino(id) {
     var atual = treinoEmAndamento();
@@ -1205,7 +1211,7 @@ var Dados = (function () {
     salvar: salvar, substituir: substituir, exportar: exportar, importar: importar, limpar: limpar, recomecar: recomecar, INICIO_PADRAO: INICIO_PADRAO, semDados: semDados, ehDoPrograma: ehDoPrograma,
     atualizarPerfil: atualizarPerfil, inicioProjeto: inicioProjeto, diaDoProjeto: diaDoProjeto, antesDoInicio: antesDoInicio,
     TIPOS_TREINO: TIPOS_TREINO, ROTULOS_SERIE: ROTULOS_SERIE, seriesPadrao: seriesPadrao, padraoSerie: padraoSerie, salvarPadroesSerie: salvarPadroesSerie, restaurarPadroesSerie: restaurarPadroesSerie, faixaValida: faixaValida, passouDaFaixa: passouDaFaixa, EQUIPAMENTOS: EQUIPAMENTOS, PASSO_MAQUINA: PASSO_MAQUINA, passoDe: passoDe,
-    treino: treino, treinos: treinos, salvarTreino: salvarTreino, excluirTreino: excluirTreino, moverTreino: moverTreino,
+    treino: treino, treinos: treinos, treinosDoDia: treinosDoDia, salvarTreino: salvarTreino, excluirTreino: excluirTreino, moverTreino: moverTreino,
     exercicio: exercicio, exercicios: exercicios, salvarExercicio: salvarExercicio, excluirExercicio: excluirExercicio, moverExercicio: moverExercicio,
     cargaDaSerie: cargaDaSerie,
     registro: registro, treinoEmAndamento: treinoEmAndamento, historico: historico, iniciarTreino: iniciarTreino, feitoNoRegistro: feitoNoRegistro,

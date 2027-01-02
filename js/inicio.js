@@ -48,8 +48,11 @@ var Inicio = (function () {
     return r;
   }
   // Sugerido: o treino de musculação ainda não feito na semana que está há mais tempo sem ser feito.
+  // Com dias da semana: o treino marcado para hoje que ainda não foi feito hoje vem primeiro.
   function sugerido() {
-    var feitos = feitosNaSemana();
+    var feitos = feitosNaSemana(), hoje = UI.hoje();
+    var deHoje = Dados.treinosDoDia(Dados.diaDaSemana(hoje)).filter(function (t) { return t.tipo !== 'tcat' && (t.tipo !== 'musculacao' || t.exercicios.length) && (feitos[t.id] || []).indexOf(hoje) < 0; })[0];
+    if (deHoje) return deHoje;
     var candidatos = Dados.treinos().filter(function (t) { return t.tipo === 'musculacao' && t.exercicios.length && !feitos[t.id]; });
     candidatos.sort(function (a, b) {
       var ua = Dados.historico(a.id)[0], ub = Dados.historico(b.id)[0];
@@ -63,13 +66,58 @@ var Inicio = (function () {
       : t.tipo === 'tcat' ? 'toque para registrar' : t.exercicios.length + (t.exercicios.length === 1 ? ' exercício' : ' exercícios');
     return base + (t.tipo !== 'corrida' && ultimo ? ' · ' + UI.haQuanto(ultimo.data).toLowerCase() : '');
   }
+  // Agenda da semana (segunda a domingo): o treino de cada dia, hoje em destaque, dias sem treino como descanso.
+  // Qualquer treino pode ser feito em qualquer dia: "Fazer outro treino" escolhe entre todos, e um treino feito
+  // num dia em que não estava marcado aparece naquele dia como "fora do plano".
+  var DIAS_SEMANA = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+  function cartaoAgenda() {
+    var hoje = UI.hoje(), seg = segundaDaSemana(hoje), iHoje = Dados.diaDaSemana(hoje), atual = Dados.treinoEmAndamento();
+    var regs = Dados.historico().filter(function (r) { return r.data >= seg && r.data <= UI.somarDias(seg, 6); });
+    var semDia = Dados.treinos().filter(function (t) { return !(t.dias || []).length; });
+    function cartaoDia(t, iso, extra) {
+      var feitoNoDia = regs.some(function (r) { return r.treinoId === t.id && r.data === iso; });
+      var feitoOutroDia = !feitoNoDia && regs.some(function (r) { return r.treinoId === t.id; });
+      var ehHoje = iso === hoje, emCurso = atual && atual.treinoId === t.id;
+      return el('div', { class: 'agenda-treino' + (feitoNoDia ? ' feito' : '') + (extra ? ' extra' : ''), role: 'button', tabindex: '0', title: 'Ver o treino',
+        onclick: function () { Treinos.abrir(t); }, onkeydown: function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); Treinos.abrir(t); } } }, [
+        extra ? el('span', { class: 'agenda-extra', text: 'fora do plano' }) : null,
+        el('strong', { text: t.nome }),
+        Treinos.seloTempo(t),
+        Treinos.etiquetasGrupos(t),
+        feitoNoDia ? el('span', { class: 'agenda-ok', text: '✓ Feito' })
+          : feitoOutroDia ? el('span', { class: 'agenda-aviso', text: '✓ Feito em outro dia' })
+          : ehHoje ? UI.botao(emCurso ? 'Continuar' : t.tipo === 'tcat' ? 'Registrar' : 'Iniciar', function (ev) { ev.stopPropagation(); if (emCurso) location.hash = '#/treino'; else if (t.tipo === 'tcat') Treinos.registrarFeito(t); else Treinos.iniciar(t.id); }, 'btn-primario btn-mini', 'play')
+          : iso < hoje ? el('span', { class: 'agenda-falta', text: 'não feito' }) : null
+      ]);
+    }
+    var colunas = DIAS_SEMANA.map(function (nome, i) {
+      var iso = UI.somarDias(seg, i), planejados = Dados.treinosDoDia(i);
+      var extras = regs.filter(function (r) { return r.data === iso && planejados.every(function (t) { return t.id !== r.treinoId; }); })
+        .map(function (r) { return Dados.treino(r.treinoId); }).filter(function (t, k, a) { return t && a.indexOf(t) === k; });
+      var itens = planejados.map(function (t) { return cartaoDia(t, iso); }).concat(extras.map(function (t) { return cartaoDia(t, iso, true); }));
+      if (!itens.length) itens = [el('div', { class: 'agenda-descanso' }, [UI.icone('lua'), 'Descanso'])];
+      if (i === iHoje && !atual) itens.push(el('button', { type: 'button', class: 'agenda-outro', onclick: escolherParaIniciar }, '+ Fazer outro treino'));
+      return el('div', { class: 'agenda-dia' + (i === iHoje ? ' hoje' : '') + (iso < hoje ? ' passado' : '') }, [
+        el('div', { class: 'agenda-cab' }, [nome.slice(0, 3), el('span', { text: i === iHoje ? 'hoje' : UI.fmtDiaMes(iso) })])
+      ].concat(itens));
+    });
+    return cartao('Semana de treinos', UI.fmtDiaMes(seg) + ' a ' + UI.fmtDiaMes(UI.somarDias(seg, 6)), el('div', null, [
+      el('div', { class: 'agenda' }, colunas),
+      semDia.length ? el('div', { class: 'agenda-sem-dia' }, ['Sem dia fixo:'].concat(semDia.map(function (t) {
+        return el('button', { type: 'button', class: 'pilula pilula-botao', text: t.nome, onclick: function () { Treinos.abrir(t); } });
+      }))) : null
+    ]), 'cartao-agenda');
+  }
+
   function cartaoTreinos() {
     var lista = Dados.treinos(), feitos = feitosNaSemana(), sug = sugerido();
+    // Com algum treino marcado num dia da semana, a Página Inicial mostra a agenda da semana.
+    if (lista.some(function (t) { return (t.dias || []).length; })) return cartaoAgenda();
     if (!lista.length) return cartao('Treinar hoje', null, el('div', { class: 'vazio-mini' }, [
       el('p', { text: 'Cadastre seus treinos (A, B, C…, corrida e TCAT) para escolher aqui.' }),
       el('a', { class: 'btn btn-primario', href: '#/treinos', text: 'Cadastrar treinos' })
     ]), 'cartao-treinos');
-    return cartao('Treinar hoje', 'toque para ver · Iniciar começa o tempo', el('div', { class: 'grade-treinos' }, lista.map(function (t) {
+    return cartao('Treinar hoje', el('a', { class: 'link', href: '#/treinos', text: 'escolha os dias de cada treino para ver a agenda da semana' }), el('div', { class: 'grade-treinos' }, lista.map(function (t) {
       var dias = feitos[t.id], feito = !!dias;
       var selo = feito ? '✓ Feito · ' + dias.slice().sort().map(function (d) { return DIAS_CURTOS[Dados.diaDaSemana(d)]; }).filter(function (d, i, a) { return a.indexOf(d) === i; }).join(', ') : null;
       return el('button', { type: 'button', class: 'treino-box' + (feito ? ' feito' : '') + (t === sug ? ' sugerido' : ''), title: feito ? 'Já feito nesta semana' : 'Ver o treino', onclick: function () { Treinos.abrir(t); } }, [

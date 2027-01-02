@@ -1230,3 +1230,43 @@ html[data-tema="escuro"] .g-gluteos { background: #263012; border-color: #44561e
   .info-direita { width: auto; flex-direction: row; gap: 16px; align-items: flex-start; text-align: left; }
   .info-bloco { align-items: flex-start; }
 }
+/* ---------- Treinos por dia da semana ---------- */
+.dias-letras { display: flex; gap: 4px; margin-top: 2px; }
+.dia-letra { width: 26px; height: 22px; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 800; border: 1px solid var(--borda); color: var(--texto-3); background: var(--superficie-2); }
+.dia-letra.on { background: var(--azul); border-color: var(--azul); color: #fff; }
+.dia-letra.hoje { box-shadow: 0 0 0 2px var(--superficie), 0 0 0 4px var(--azul-escuro); }
+.selo-feito { display: inline-flex; align-items: center; font-size: 12px; font-weight: 800; color: var(--verde-texto); }
+.faixa-hoje { display: flex; flex-direction: column; gap: 10px; padding: 14px 18px; margin-bottom: 14px; border-radius: 14px; background: var(--azul-claro); border: 1px solid var(--azul-borda); }
+.faixa-hoje-item { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.faixa-hoje-item .btn, .faixa-hoje-item .selo-feito { margin-left: auto; }
+.faixa-hoje-rotulo { font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--azul-escuro); }
+.faixa-hoje strong { font-size: 20px; }
+.faixa-hoje.descanso { flex-direction: row; align-items: center; background: var(--superficie-2); border-color: var(--borda); }
+.faixa-hoje-prox { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--texto-2); }
+
+.agenda { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
+.agenda-dia { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.agenda-cab { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 10px; border-radius: 10px; background: var(--superficie-2); border: 1px solid var(--borda); font-size: 12.5px; font-weight: 800; }
+.agenda-cab span { font-size: 11px; color: var(--texto-3); font-weight: 700; }
+.agenda-dia.hoje .agenda-cab { background: var(--azul); border-color: var(--azul); color: #fff; }
+.agenda-dia.hoje .agenda-cab span { color: rgba(255,255,255,.85); }
+.agenda-treino { text-align: left; padding: 10px; border-radius: 12px; background: var(--superficie); border: 1px solid var(--borda); display: flex; flex-direction: column; gap: 5px; cursor: pointer; min-height: 110px; }
+.agenda-treino:hover { border-color: var(--azul-borda); }
+.agenda-treino strong { font-size: 15px; }
+.agenda-treino .selo-tempo { align-self: flex-start; }
+.agenda-treino .etiquetas-grupos { display: flex; flex-wrap: wrap; gap: 3px; }
+.agenda-treino.feito { border-color: var(--verde-borda); background: var(--verde-claro); }
+.agenda-treino.extra { border-style: dashed; }
+.agenda-treino .btn { margin-top: auto; align-self: stretch; justify-content: center; }
+.agenda-extra { font-size: 10.5px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--texto-3); }
+.agenda-ok { margin-top: auto; font-size: 12.5px; font-weight: 800; color: var(--verde-texto); }
+.agenda-aviso, .agenda-falta { margin-top: auto; font-size: 12px; font-weight: 700; color: var(--texto-3); }
+.agenda-descanso { min-height: 110px; border-radius: 12px; border: 1px dashed var(--borda-forte); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: var(--texto-3); font-size: 12.5px; font-weight: 700; text-align: center; }
+.agenda-descanso .icone { width: 18px; height: 18px; }
+.agenda-outro { padding: 8px; border-radius: 10px; border: 1px dashed var(--azul-borda); background: transparent; color: var(--azul-escuro); font-weight: 800; font-size: 12.5px; cursor: pointer; }
+.agenda-outro:hover { background: var(--azul-claro); }
+.agenda-dia.passado { opacity: .8; }
+.agenda-sem-dia { margin-top: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--texto-2); }
+.pilula-botao { cursor: pointer; border: 1px solid var(--borda); }
+@media (max-width: 1100px) { .agenda { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 700px) { .agenda { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

@@ -173,15 +173,27 @@ var Treinos = (function () {
     var t = id ? Dados.treino(id) : null;
     var nome = el('input', { type: 'text', value: t ? t.nome : '', placeholder: 'Ex.: Treino A – Torso', maxLength: 60 });
     var tipo = el('select', { disabled: !!t }, Dados.TIPOS_TREINO.map(function (x) { return el('option', { value: x[0], text: x[1], selected: (t ? t.tipo : 'musculacao') === x[0] }); }));
+    // Dias da semana em que o treino é feito (pode ser mais de um, ou nenhum).
+    var dias = t && t.dias ? t.dias.slice() : [];
+    var chips = el('div', { class: 'dias-chips' }, DIAS_SEMANA.map(function (d, i) {
+      var b = el('button', { type: 'button', class: 'dia-chip' + (dias.indexOf(i) >= 0 ? ' ativo' : ''), text: d.slice(0, 3), title: d, onclick: function () {
+        var p = dias.indexOf(i);
+        if (p >= 0) dias.splice(p, 1); else dias.push(i);
+        b.classList.toggle('ativo', p < 0);
+      } });
+      return b;
+    }));
     var botoes = [{ texto: 'Cancelar', classe: 'btn-secundario' }, { texto: t ? 'Salvar' : 'Criar treino', classe: 'btn-primario', acao: function () {
       if (!nome.value.trim()) { nome.focus(); return false; }
-      var novo = Dados.salvarTreino({ nome: nome.value, tipo: tipo.value }, id);
+      var novo = Dados.salvarTreino({ nome: nome.value, tipo: tipo.value, dias: dias }, id);
       if (!t && novo.tipo === 'musculacao') location.hash = '#/treinos/' + novo.id; else App.atualizar();
     } }];
     if (t) botoes.unshift({ texto: 'Excluir', classe: 'btn-perigo btn-esquerda', acao: function () { setTimeout(function () { excluirTreino(t); }, 0); } });
     UI.modal(t ? 'Editar treino' : 'Novo treino', [
       UI.campo('Nome', nome),
-      UI.campo('Tipo', tipo, t ? null : 'Musculação tem exercícios e séries; corrida registra distância, tempo e ritmo; TCAT só marca que houve treino no dia.')
+      UI.campo('Tipo', tipo, t ? null : 'Musculação tem exercícios e séries; corrida registra distância, tempo e ritmo; TCAT só marca que houve treino no dia.'),
+      el('div', { class: 'campo' }, [el('span', { class: 'campo-rotulo', text: 'Dias da semana' }), chips,
+        el('span', { class: 'campo-ajuda', text: 'Em que dias este treino é feito. Aparece na agenda da Página Inicial. Pode deixar sem dia (ex.: corrida quando der).' })])
     ], botoes, { icone: 'halter' });
   }
 
@@ -212,10 +224,11 @@ var Treinos = (function () {
       el('button', { type: 'button', class: 'treino-cartao-corpo', title: t.tipo === 'musculacao' ? 'Editar exercícios' : 'Editar', onclick: function () {
         if (t.tipo === 'musculacao') location.hash = '#/treinos/' + t.id; else editarTreino(t.id);
       } }, [
-        el('span', { class: 'treino-cartao-nome' }, [t.nome, seloTempo(t)]),
+        el('span', { class: 'treino-cartao-nome' }, [t.nome, seloTempo(t), feitoNaSemana(t) ? el('span', { class: 'selo-feito', text: '✓ Feito na semana' }) : null]),
         el('span', { class: 'treino-cartao-meta', text: (t.tipo === 'corrida' ? 'Corrida' : t.tipo === 'tcat' ? 'TCAT · marca o treino do dia' : t.exercicios.length + (t.exercicios.length === 1 ? ' exercício' : ' exercícios'))
           + ' · ' + (ultimo ? 'último em ' + UI.fmtDiaMes(ultimo.data) + (t.tipo === 'tcat' ? '' : t.tipo === 'corrida' && ultimo.corrida && ultimo.corrida.km ? ' (' + km(ultimo.corrida.km) + ')' : ' (' + duracaoCurta(Dados.duracaoSeg(ultimo)) + ')') : 'ainda não feito') }),
-        etiquetasGrupos(t)
+        etiquetasGrupos(t),
+        letrasDias(t)
       ]),
       el('div', { class: 'treino-cartao-acoes' }, [
         el('button', { type: 'button', class: 'btn-icone', title: 'Subir na ordem', 'aria-label': 'Subir ' + t.nome, disabled: primeiro, onclick: function () { Dados.moverTreino(t.id, -1); App.atualizar(); } }, UI.icone('subir')),
@@ -223,10 +236,47 @@ var Treinos = (function () {
         el('button', { type: 'button', class: 'btn-icone btn-icone-perigo', title: 'Excluir treino', 'aria-label': 'Excluir ' + t.nome, onclick: function () { excluirTreino(t); } }, UI.icone('lixo')),
         t.tipo === 'corrida' && !emCurso ? UI.botao('Registrar', function () { registrarFeito(t); }, 'btn-secundario btn-mini') : null,
         t.tipo === 'tcat' ? UI.botao('Registrar', function () { registrarFeito(t); }, 'btn-primario btn-mini', 'check')
-          : UI.botao(emCurso ? 'Continuar' : 'Iniciar', function () { iniciar(t.id); }, 'btn-primario btn-mini', 'play')
+          : UI.botao(emCurso ? 'Continuar' : 'Iniciar', function () { iniciar(t.id); }, (emCurso || ehDeHoje(t) ? 'btn-primario' : 'btn-secundario') + ' btn-mini', 'play')
       ])
     ]);
   }
+  // ---------- Dias da semana ----------
+  var DIAS_SEMANA = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
+  var LETRAS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
+  function hojeNaSemana() { return Dados.diaDaSemana(UI.hoje()); }
+  function ehDeHoje(t) { return (t.dias || []).indexOf(hojeNaSemana()) >= 0; }
+  function feitoNaSemana(t) {
+    var hoje = UI.hoje(), seg = UI.somarDias(hoje, -hojeNaSemana());
+    return Dados.historico(t.id).some(function (r) { return r.data >= seg && r.data <= hoje; });
+  }
+  // S T Q Q S S D, com os dias do treino marcados (hoje com contorno).
+  function letrasDias(t) {
+    var hoje = hojeNaSemana();
+    return el('span', { class: 'dias-letras', title: (t.dias || []).length ? 'Dias: ' + t.dias.map(function (d) { return DIAS_SEMANA[d]; }).join(', ') : 'Sem dia fixo' }, LETRAS.map(function (l, i) {
+      return el('span', { class: 'dia-letra' + ((t.dias || []).indexOf(i) >= 0 ? ' on' : '') + (i === hoje ? ' hoje' : ''), text: l });
+    }));
+  }
+  // Faixa do topo da página Treinos: o treino de hoje (ou "hoje é descanso" e o próximo).
+  function faixaHoje() {
+    var hoje = hojeNaSemana(), doDia = Dados.treinosDoDia(hoje);
+    if (!Dados.treinos().some(function (t) { return (t.dias || []).length; })) return null;
+    var rotulo = 'Hoje · ' + DIAS_SEMANA[hoje].toLowerCase() + (hoje < 5 ? '-feira' : '');
+    if (!doDia.length) {
+      var prox = null;
+      for (var k = 1; k <= 7 && !prox; k++) { var l = Dados.treinosDoDia((hoje + k) % 7); if (l.length) prox = { dia: (hoje + k) % 7, t: l[0] }; }
+      return el('div', { class: 'faixa-hoje descanso' }, [el('div', null, [el('div', { class: 'faixa-hoje-rotulo', text: rotulo }), el('strong', { text: 'Descanso' })]),
+        prox ? el('span', { class: 'faixa-hoje-prox', text: 'Próximo: ' + prox.t.nome + ' · ' + DIAS_SEMANA[prox.dia].toLowerCase() }) : null]);
+    }
+    return el('div', { class: 'faixa-hoje' }, doDia.map(function (t, i) {
+      var feito = feitoNaSemana(t) && Dados.historico(t.id).some(function (r) { return r.data === UI.hoje(); });
+      return el('div', { class: 'faixa-hoje-item' }, [
+        el('div', null, [i === 0 ? el('div', { class: 'faixa-hoje-rotulo', text: rotulo }) : null, el('strong', { text: t.nome })]),
+        seloTempo(t),
+        feito ? el('span', { class: 'selo-feito', text: '✓ Feito hoje' }) : UI.botao('Iniciar treino', function () { abrirOuIniciar(t); }, 'btn-primario', 'play')
+      ]);
+    }));
+  }
+  function abrirOuIniciar(t) { if (t.tipo === 'tcat') registrarFeito(t); else iniciar(t.id); }
 
   function linhaHistorico(r) {
     var corrida = r.tipo === 'corrida', seg = corrida ? Dados.segundosCorrida(r) : Dados.duracaoSeg(r), temKm = corrida && r.corrida && r.corrida.km;
@@ -278,6 +328,7 @@ var Treinos = (function () {
       el('div', { class: 'pagina-acoes' }, UI.botao('Novo treino', function () { editarTreino(); }, 'btn-primario', 'mais'))
     ]));
     if (atual) raiz.appendChild(cartaoEmAndamento(atual));
+    else if (lista.length) { var fx = faixaHoje(); if (fx) raiz.appendChild(fx); }
     if (!lista.length) raiz.appendChild(el('div', { class: 'vazio' }, [
       el('p', { class: 'vazio-destaque', text: 'Nenhum treino cadastrado' }),
       el('p', { text: 'Crie o Treino A, B, C… com os exercícios, as séries e a carga de cada uma, e um treino de corrida se quiser.' }),
